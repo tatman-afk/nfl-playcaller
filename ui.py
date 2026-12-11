@@ -4,7 +4,6 @@ import html
 import sys
 
 import altair as alt
-import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, "src")
@@ -294,12 +293,9 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
     fmt = (lambda v: f"{v:+.2f}% win chance") if by_win else (lambda v: f"{v:+.2f} pts")
     real = sheet[sheet.realistic]
     top = real.iloc[0]
-    second = real.iloc[1] if len(real) > 1 else None
     depth = f' <span class="depth">look {e(top.throw)}</span>' if isinstance(top.get("throw"), str) else ""
-    sub = []
-    if second is not None:
-        sub.append(f"{fmt(top.score - second.score)} better than {e(second.play)}")
-    sub.append("ranked by win probability (late game)" if by_win else "ranked by expected points")
+    sub = [f"Call it {top.mix:.0%} of the time here (coaches: {top.called_here:.0%})",
+           f"worth {fmt(top.score)} per play" + (" (late game, so judged by win chance)" if by_win else "")]
     if kw.get("referee"):
         avg = sheet_for(**{**kw, "referee": None}).set_index("play").flag
         sub.append(f"draws a defensive flag {top.flag:.1%} with this crew ({avg[top.play]:.1%} average)")
@@ -312,11 +308,12 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
         notes.append(f"Only {top.similar} similar past plays back this up. Treat it as a lean, not a rule.")
     runs = real[real.play.isin(["QB sneak", "Inside run", "Outside run"])]
     passes = real[real.play.isin(["Dropback pass", "Play-action pass", "Screen"])]
-    val = lambda d: (f"{d.iloc[0].score:+.2f}{'%' if by_win else ''}", d.iloc[0].play) if len(d) else ("Rare", "teams don't run here")
+    val = lambda d: (f"{d.iloc[0].mix:.0%}", f"{d.iloc[0].play}") if len(d) else ("Rare", "teams don't run here")
     rv, rs = val(runs)
     pv, ps = val(passes)
-    stats = (stat("Best run", rv, rs) + stat("Best pass", pv, ps)
-             + stat("Teams pass here", f"{rp['league_pass_rate']:.0%}", "league, this spot")
+    run, crun = sheet.attrs["run_share"], sheet.attrs["coaches_run_share"]
+    stats = (stat("Top run, share of calls", rv, rs) + stat("Top pass, share of calls", pv, ps)
+             + stat("Run / pass mix", f"{run:.0%} / {1 - run:.0%}", f"coaches: {crun:.0%} / {1 - crun:.0%}")
              + stat("Win chance now", f"{sheet.attrs['wp']:.1%}", "before the snap"))
     return (f'<div class="pc-card pc-anim"><div class="pc-eyebrow"><span class="dot"></span>{e(eyebrow)}</div>'
             f'<div class="pc-call">{e(top.play)}{depth}</div>'
@@ -394,6 +391,7 @@ def chart_frame(sheet):
         group=sheet.realistic.map({True: "Teams call this here", False: "Rare here (model guessing)"}),
         label=sheet.apply(lambda r: f"{r.play}" + (f" ({r.throw})" if isinstance(r.get("throw"), str) else ""), axis=1),
         called=(sheet.called_here * 100).round(0),
+        mix_pct=(sheet.mix * 100).round(1),
         flag_pct=(sheet.flag * 100).round(1),
         motion_txt=sheet.apply(lambda r: "either" if r.motion_gain < (0.1 if by_win else 0.02) else
                                f"{r.motion} ({r.motion_gain:+.2f})", axis=1),
@@ -401,11 +399,9 @@ def chart_frame(sheet):
 
 
 def ranked_chart(sheet):
-    by_win = sheet.attrs["rank_by"] == "win"
     df = chart_frame(sheet)
     bars = alt.Chart(df).mark_bar(cornerRadiusEnd=4, height=18).encode(
-        x=alt.X("score:Q", title="Change in win chance (pct. points)" if by_win else "Expected points added per play",
-                axis=alt.Axis(format="+.2f", tickCount=5)),
+        x=alt.X("mix_pct:Q", title="How often to call it here (%)", axis=alt.Axis(tickCount=5)),
         y=alt.Y("label:N", sort=df.label.tolist(), title=None, axis=alt.Axis(labelLimit=200, ticks=False, domain=False)),
         color=alt.Color("group:N", title=None,
                         scale=alt.Scale(domain=["Teams call this here", "Rare here (model guessing)"],
@@ -414,12 +410,15 @@ def ranked_chart(sheet):
         tooltip=[alt.Tooltip("play:N", title="Play type"),
                  alt.Tooltip("epa:Q", title="Expected points", format="+.2f"),
                  alt.Tooltip("win:Q", title="Win chance change (%)", format="+.2f"),
-                 alt.Tooltip("called:Q", title="Teams call it (%)"),
+                 alt.Tooltip("mix_pct:Q", title="Model: call it (%)"),
+                 alt.Tooltip("called:Q", title="Coaches call it (%)"),
                  alt.Tooltip("flag_pct:Q", title="Draws a defensive flag (%)"),
                  alt.Tooltip("similar:Q", title="Similar past plays"),
                  alt.Tooltip("motion_txt:N", title="Use motion?")],
     )
-    zero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color=C["faint"]).encode(x="x:Q")
-    return styled(zero + bars, 34 * len(df) + 30)
+    coaches = alt.Chart(df).mark_tick(color=C["text"], thickness=2, size=22).encode(
+        x="called:Q", y=alt.Y("label:N", sort=df.label.tolist()),
+        tooltip=[alt.Tooltip("play:N", title="Play type"), alt.Tooltip("called:Q", title="Coaches call it (%)")])
+    return styled(bars + coaches, 34 * len(df) + 30)
 
 

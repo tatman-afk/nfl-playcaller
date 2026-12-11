@@ -125,9 +125,10 @@ with tab_call:
             st.markdown(t.replace("If you want a run:", "**If you want a run:**"))
 
     with right:
-        st.html('<div class="pc-section" style="margin-top:0">Every play type, ranked</div>'
-                '<div class="pc-section-sub">Blue calls are ones teams make here. Gray ones are rare, so the '
-                'model is guessing. Hover a bar for details.</div>')
+        st.html('<div class="pc-section" style="margin-top:0">The call mix</div>'
+                '<div class="pc-section-sub">Bars: how often the model would call each play here. White ticks: how '
+                'often NFL coaches do. It starts from the coaches\' mix and leans toward what works; the top call is '
+                'drawn from this mix so the defense can\'t key on it. Gray plays are rare here. Hover for details.</div>')
         st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
 
         with st.expander("Table view"):
@@ -225,21 +226,40 @@ with tab_proof:
                    "correlation 0.008; expected points: 0.006) clearly beats chance in one season. Win probability "
                    "is used late because it's the right goal and accounts for the clock.")
 
-    st.html('<div class="pc-section">Model\'s top pick vs. what coaches call</div>'
-            '<div class="pc-section-sub">The model picks play-action far more than coaches do. Play-action works '
-            'partly because it\'s a surprise, so read it as "call play-action more," not "always."</div>')
-    mix = pd.DataFrame(rc["model_vs_coaches_mix"]).T.reset_index(names="play")
-    mix = mix.melt("play", var_name="who", value_name="share")
-    mix["who"] = mix.who.map({"model": "Model's top pick", "coaches": "Coaches' calls"})
-    mix_order = mix[mix.who == "Coaches' calls"].sort_values("share", ascending=False).play.tolist()
-    st.altair_chart(styled(alt.Chart(mix).mark_bar(cornerRadiusEnd=4).encode(
-        y=alt.Y("play:N", sort=mix_order, title=None, axis=alt.Axis(ticks=False, domain=False)),
-        yOffset=alt.YOffset("who:N", sort=["Coaches' calls", "Model's top pick"]),
-        x=alt.X("share:Q", title="Share of 2025 plays", axis=alt.Axis(format="%")),
-        color=alt.Color("who:N", title=None, sort=["Coaches' calls", "Model's top pick"],
-                        scale=alt.Scale(range=[C["orange"], C["blue"]]), legend=alt.Legend(orient="top")),
-        tooltip=[alt.Tooltip("play:N", title="Play type"), alt.Tooltip("who:N", title=" "),
-                 alt.Tooltip("share:Q", title="Share", format=".1%")]), 400), width="stretch", theme=None)
+    rm = json.load(open("report_mix.json"))
+    pm, wm = rm["points"], rm["win"]
+    st.html('<div class="pc-section">The call mix vs. what coaches actually called (2025)</div>'
+            '<div class="pc-section-sub">Judged on real results with off-policy evaluation: each real play is '
+            'reweighted by how much more or less the model\'s mix would call it. The tilt was set on 2024, so 2025 '
+            'is a clean test.</div>'
+            '<div class="pc-stats" style="border-top:0;padding-top:0;margin-top:8px">'
+            + stat("Mix vs. coaches", f"{pm['chosen_2025']['snips_gain']:+.3f}", "EPA per play (reweighted)")
+            + stat("Same, doubly robust", f"{pm['chosen_2025']['dr_gain']:+.3f}", "EPA per play")
+            + stat("Late game", f"{wm['chosen_2025']['snips_gain']:+.2f}%", "win chance per play")
+            + stat("Old \"always the top play\"", f"{pm['old_top_call_2025']['ess']:.1%}",
+                   "of the data can check it, so no")
+            + "</div>")
+    bd = pd.DataFrame([{"down": f"{d} down".replace("1 ", "1st ").replace("2 ", "2nd ").replace("3 ", "3rd "),
+                        "who": who, "share": v[k]}
+                       for d, v in pm["run_share_by_down_2025"].items()
+                       for who, k in (("Coaches", "coaches_run"), ("Model's mix", "model_run"))])
+    c1, c2 = st.columns([3, 2], gap="large")
+    with c1:
+        st.altair_chart(styled(alt.Chart(bd).mark_bar(cornerRadiusEnd=4).encode(
+            y=alt.Y("down:N", title=None, axis=alt.Axis(ticks=False, domain=False)),
+            yOffset=alt.YOffset("who:N", sort=["Coaches", "Model's mix"]),
+            x=alt.X("share:Q", title="How often it's a run", axis=alt.Axis(format="%")),
+            color=alt.Color("who:N", title=None, sort=["Coaches", "Model's mix"],
+                            scale=alt.Scale(range=[C["orange"], C["blue"]]), legend=alt.Legend(orient="top")),
+            tooltip=[alt.Tooltip("down:N", title="Down"), alt.Tooltip("who:N", title=" "),
+                     alt.Tooltip("share:Q", title="Run share", format=".0%")]), 220), width="stretch", theme=None)
+    c2.markdown(f"""
+The model runs a bit less than coaches, mostly on early downs, which matches what NFL analysts find.
+It doesn't go all the way to "always pass": pushing further would rest on plays coaches almost never
+call, where the data can't tell a good call from a lucky one (play-action looks great partly because
+teams call it when they expect it to work). The tilt is the strongest the real results can still vouch for:
+at least {rm['min_ess']:.0%} effective sample size.
+""")
 
 # ---- Tab 4: method --------------------------------------------------------------------
 with tab_how:
@@ -262,8 +282,14 @@ on the field, and the referee crew's history. Nothing from the future leaks in.
 - *Box looks:* what the defense is likely to show, for call + kill pairs.
 - *4th down:* conversion chance, field goal range, and punt distance, valued on one scale.
 
+#### The call
+Coaches' mix for this spot, tilted toward plays the outcome model rates higher. The tilt strength is set
+by off-policy evaluation on real 2024 results and checked on 2025 ([src/tune_mix.py](src/tune_mix.py)).
+The top call is drawn from that mix, the same way a coordinator mixes calls to stay unpredictable.
+
 #### Honest limits
-- It learns only from calls coaches chose to make (selection bias).
+- It learns only from calls coaches chose to make (selection bias). The call mix stays close to what
+  coaches do for that reason.
 - Expected points ignore the clock; late in close games, win probability matters more.
 - Play types are labeled by the call, not the result, so sacks stay with the call that caused them.
 """)

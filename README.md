@@ -90,6 +90,27 @@ average call in the same spot:
 - 3rd-and-long play-action looks promising (+0.06 vs −0.11 for a dropback), but only ~25 similar plays
   back it up. That's worth studying, not trusting.
 
+## The call: a mix, not just the top-rated play ([src/tune_mix.py](src/tune_mix.py))
+The first version ranked every play type by predicted value and showed the top one. On real 2025 snaps
+that meant a pass **98%** of the time; coaches run about 31%. Two reasons: passing really is worth more
+on early downs (analysts agree teams over-run), and the data is biased, because teams call play-action and
+screens when they expect them to work, so those plays look better than they would anywhere else.
+
+Now the model recommends a **call mix**: what coaches call in this spot, tilted toward what the outcome
+model rates higher, `mix ∝ coaches · exp(β · value)`. β is chosen with **off-policy evaluation** on real
+2024 results (self-normalized importance sampling and a doubly robust estimate). It's the strongest tilt
+the real outcomes can still vouch for (effective sample size ≥ 93%), then checked on 2025.
+
+| 2025, unseen | Result |
+|---|---|
+| Mix vs. what coaches called | **+0.017 EPA/play** (reweighted), +0.015 (doubly robust) |
+| Late game (win probability, β=1) | +0.053% win chance per play |
+| Run share, 1st / 2nd / 3rd down | model 32% / 25% / 13% vs coaches 45% / 32% / 16% |
+| Old "always the top play" | only 0.7% effective sample size, so its gains can't be trusted |
+
+Each snap's call is drawn from the mix (the same draw for the same situation), the way a coordinator
+mixes calls so the defense can't key on them.
+
 ## Late game: win probability
 Expected points ignore the clock. Up 4 with two minutes left, an incomplete pass stops the clock,
 and that matters more than points. So the call sheet also predicts **win probability added**

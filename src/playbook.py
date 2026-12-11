@@ -23,6 +23,15 @@ def history(down, togo, yardline):
     return s.concept.value_counts()
 
 
+MIX = __import__("json").load(open("report_mix.json"))   # tilt strength, tuned in src/tune_mix.py
+MIN_PICK = 0.08   # the snap's call is drawn only from plays the mix calls at least this often
+
+
+def _seed(*parts):
+    """Same situation -> same draw, so the call doesn't change on every rerun."""
+    return int.from_bytes(__import__("hashlib").md5(repr(parts).encode()).digest()[:4], "little")
+
+
 def call_sheet(down, togo, yardline, rank_by="auto", **kw):
     """rank_by: "points" (EPA), "win" (win probability added), or "auto" = win from the 4th
     quarter on, points before that."""
@@ -53,7 +62,21 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
         rows.append(r)
     sheet = pd.DataFrame(rows)
     sheet["realistic"] = sheet.called_here >= MIN_TENDENCY
-    sheet = sheet.sort_values(["realistic", "score"], ascending=False).reset_index(drop=True)
+    # The recommended mix: what coaches call here, tilted toward what the outcome model rates higher.
+    beta = MIX[rank_by]["beta"]
+    w = sheet.called_here.clip(lower=1e-4) * np.exp(beta * (sheet.score - sheet.score.max()))
+    sheet["mix"] = w / w.sum()
+    # This snap's call, drawn from the mix (defenses punish predictability, so coordinators mix too).
+    pool = sheet[sheet.realistic & (sheet.mix >= MIN_PICK)]
+    pool = pool if len(pool) else sheet[sheet.mix == sheet.mix.max()]
+    rng = np.random.default_rng(_seed(down, togo, yardline, rank_by,
+                                      sorted(((k, v) for k, v in kw.items() if k != "box"), key=str)))
+    pick = rng.choice(pool.play.values, p=(pool.mix / pool.mix.sum()).values)
+    sheet["pick"] = sheet.play == pick
+    sheet = sheet.sort_values(["pick", "realistic", "mix"], ascending=False).reset_index(drop=True)
+    is_run = sheet.play.isin(["QB sneak", "Inside run", "Outside run"])
+    sheet.attrs["run_share"] = float(sheet.mix[is_run].sum())
+    sheet.attrs["coaches_run_share"] = float(sheet.called_here[is_run].sum() / sheet.called_here.sum())
     sheet.attrs["rank_by"] = rank_by
     sheet.attrs["wp"] = wp_now
     sheet.attrs["decided"] = wp_now > 0.97 or wp_now < 0.03  # no call moves the needle much
@@ -99,6 +122,10 @@ def kill_pairs(down, togo, yardline, rank_by="auto", top=3, **kw):
     if by_win and real.epa.std() > 1e-6:
         rate = float(np.clip(np.polyfit(real.epa, real.win, 1)[0], 0, None))
 
+    always = None   # the play that wins against every look, when no look flips the top run vs top pass
+    if len(runs) and len(passes):
+        rb = (runs.iloc[0].score + rate * shift["run"]) >= (passes.iloc[0].score + rate * shift["pass"])
+        always = runs.iloc[0].play if rb.all() else passes.iloc[0].play if (~rb).all() else None
     pairs = []
     for _, r in runs.iterrows():
         for _, p in passes.iterrows():
@@ -130,7 +157,7 @@ def kill_pairs(down, togo, yardline, rank_by="auto", top=3, **kw):
                         kill_chance=float(p_look[kill_mask].sum()),
                         value=float(np.maximum(v_run, v_pass) @ p_look), straight=float(v_run @ p_look))
         run_kill["saves"] = run_kill["value"] - run_kill["straight"]
-    return dict(pairs=pairs, any_flip=any_flip, run_kill=run_kill, runs_realistic=bool(len(runs)),
+    return dict(pairs=pairs, any_flip=any_flip, run_kill=run_kill, always=always, runs_realistic=bool(len(runs)),
                 passes_realistic=bool(len(passes)), looks=dict(zip(looks, p_look.round(3))), rank_by=sheet.attrs["rank_by"],
                 best_single=real.play.iloc[0], best_single_value=float(real.score.iloc[0]),
                 pass_edge_by_look=dict(zip(looks, (pass_l - run_l).round(3))))
@@ -186,7 +213,11 @@ def no_kill_reason(k):
     if k.get("any_flip"):
         return (f"No kill worth carrying: {k['best_single']} on its own is at least as good as any "
                 "run/pass pair here.")
-    return f"No kill needed: {k['best_single']} is the better call against every box look here."
+    best = k.get("always") or k["best_single"]
+    if best != k["best_single"]:
+        return (f"No kill: {best} out-gains the top run against every box look here. {k['best_single']} "
+                "is still this snap's call because the mix keeps some of it so the defense can't sit on the pass.")
+    return f"No kill needed: {best} is the better call against every box look here."
 
 
 def run_kill_text(rk, unit):

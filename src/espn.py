@@ -136,7 +136,8 @@ def replay(event_id):
             s = p.get("start") or {}
             poss = (s.get("team") or {}).get("id")
             kind = (p.get("type") or {}).get("text", "")
-            if not poss or not s.get("down") or "Timeout" in kind or "End" in kind or "Kickoff" in kind:
+            if (not poss or not s.get("down") or not s.get("yardsToEndzone", 1)
+                    or any(k in kind for k in ("Timeout", "End", "Kickoff", "Two-minute", "Two minute"))):
                 continue
             away, home = p.get("awayScore", 0), p.get("homeScore", 0)
             # Score before this snap: the previous play's score (scores on a play update after it)
