@@ -234,7 +234,15 @@ TV-style scorebug and field strip, the 4th-down decision (on 4th down), the top 
 numbers, call + kill pairs against likely box looks, and every play type ranked. Sub-tabs show the 2025
 backtest and the method.
 
-**Live** ([views/live.py](views/live.py), no sidebar): calls the play automatically from the broadcast.
+**Live** ([views/live.py](views/live.py), no sidebar): calls the play automatically, before every snap.
+
+*ESPN live feed (default).* Pick a game and the page checks ESPN's public scoreboard feed every few
+seconds ([src/espn.py](src/espn.py)). It gets the exact down, distance, yard line, possession, score,
+quarter, clock and timeouts, so there's nothing to set up. **Replay a finished game** steps through every
+snap of a recent game with a slider and shows the call next to what the team actually did. The feed is
+free but unofficial (ESPN can change it), so screen share stays as a backup.
+
+*Screen share (backup):* reads the scorebug off the broadcast.
 1. **Share screen.** Pick the window or tab showing the game (the browser's own screen-share prompt).
    **Use sample broadcast** loads a demo frame if no game is on.
 2. **Drag a box around the scorebug.** It snaps to the scorebug's top and bottom edges, so a rough box

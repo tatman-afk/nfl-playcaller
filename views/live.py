@@ -1,6 +1,9 @@
-"""Live page: share the game on screen, box the scorebug, and get the call automatically."""
+"""Live page: follow a game (ESPN's live feed, or screen share as a backup) and get the call automatically."""
+import time
+
 import streamlit as st
 
+import espn
 from capture import live_capture
 from playbook import no_kill_reason
 from scorebug import parse_best as parse_scorebug
@@ -14,8 +17,8 @@ EXAMPLES = {
 }
 
 st.html('<div class="pc-section" style="margin-top:4px;font-size:20px">Live</div>'
-        '<div class="pc-section-sub">Share the game on your screen, box the scorebug once, and the call updates '
-        'on its own every snap. Everything is read in your browser; only the scorebug text reaches the model.</div>')
+        '<div class="pc-section-sub">Pick a game and the call updates on its own before every snap. Down, distance, '
+        'spot, score and timeouts come straight from ESPN\'s live feed. Screen share is there as a backup.</div>')
 
 
 def show_call(text, my_team, opp, score_fallback):
@@ -48,14 +51,20 @@ def show_call(text, my_team, opp, score_fallback):
         notes.append("score (using Settings)")
     notes += [m for m in g["missing"] if m not in ("ball spot", "score")
               or (m == "score" and my_team == "Read it from the scorebug")]
+    render_call(g, f"Not read from the scorebug, so using defaults: {', '.join(notes)}." if notes else None)
+
+
+def render_call(g, note=None):
+    """Scorebug, field, 4th-down decision, best play and call + kill for one situation."""
     lk = dict(down=g["down"], togo=int(min(g["togo"], g["yardline_100"])), yardline=int(g["yardline_100"]),
               score_diff=g.get("score_diff", 0), qtr=g.get("qtr", 1), clock=g.get("clock", "15:00"),
-              offense=g.get("offense"), defense=g.get("defense"))
+              offense=g.get("offense"), defense=g.get("defense"),
+              timeouts=g.get("timeouts", 3), opp_timeouts=g.get("opp_timeouts", 3))
     st.html(scorebug_html(lk["offense"], lk["defense"], lk["down"], lk["togo"], lk["yardline"], lk["qtr"],
-                          lk["clock"], lk["score_diff"], scores=g.get("scores")))
+                          lk["clock"], lk["score_diff"], lk["timeouts"], lk["opp_timeouts"], scores=g.get("scores")))
     st.markdown(field_html(lk["yardline"], lk["togo"], lk["offense"], lk["defense"]), unsafe_allow_html=True)
-    if notes:
-        st.caption(f"Not read from the scorebug, so using defaults: {', '.join(notes)}.")
+    if note:
+        st.caption(note)
     st.html('<div style="height:10px"></div>')
     if lk["down"] == 4:
         st.html(fourth_html(fourth_for(rank_by="auto", **lk)))
@@ -71,11 +80,103 @@ def show_call(text, my_team, opp, score_fallback):
     st.caption("Uses each team's current healthy starters and an average referee crew.")
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def _games():
+    return espn.games()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _finished():
+    return espn.finished()
+
+
+@st.cache_data(ttl=4, show_spinner=False)
+def _live(event_id):
+    return espn.live(event_id), time.strftime("%-I:%M:%S %p")
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _replay(event_id):
+    return espn.replay(event_id)
+
+
+def _card(title, body):
+    st.html(f'<div class="pc-card"><div class="pc-eyebrow">{title}</div>'
+            f'<div class="pc-sub" style="margin-top:6px">{body}</div></div>')
+
+
+def _play_note(text, label="Last play"):
+    if text:
+        st.html(f'<div class="pc-sub" style="margin-top:10px"><b style="color:var(--pc-text)">{label}:</b> '
+                f'{__import__("html").escape(text)}</div>')
+
+
+@st.fragment(run_every=5)
+def espn_live(event_id):
+    """Follows one live game; reruns every 5 s (ESPN is fetched at most every 4 s, shared by all viewers)."""
+    try:
+        g, at = _live(event_id)
+    except Exception:
+        _card("Can't reach ESPN", "The live feed didn't answer. It will retry on its own; if it keeps failing, "
+                                  "switch to Screen share above.")
+        return
+    left, right = st.columns([4, 6], gap="large")
+    with left:
+        st.html(f'<div class="pc-sub" style="margin-top:0"><span style="color:var(--pc-accent)">●</span> '
+                f'Following ESPN · updated {at}</div>')
+        _play_note(g.get("last_play"))
+    with right:
+        st.html('<div class="pc-section" style="margin-top:0">The call</div>')
+        if g.get("status"):
+            _card("Waiting for the next snap", g["status"])
+            return
+        render_call(g)
+
+
+def espn_mode():
+    try:
+        live_games, done = _games(), _finished()
+    except Exception:
+        _card("Can't reach ESPN", "The live feed didn't answer. Try again in a minute, or use Screen share.")
+        return
+    mode = st.segmented_control("Watch", ["Live game", "Replay a finished game"], default="Live game",
+                                key="espn_mode") or "Live game"
+    if mode == "Live game":
+        upcoming = [g for g in live_games if g["state"] != "post"]
+        if not upcoming:
+            _card("No games left this week", "Replay a finished game to see how it works.")
+            return
+        pick = st.selectbox("Game", upcoming, format_func=lambda g: g["label"], key="espn_game",
+                            help="Live games are listed first.")
+        espn_live(pick["id"])
+        return
+    pick = st.selectbox("Game", done, format_func=lambda g: g["label"], key="espn_done")
+    try:
+        snaps = _replay(pick["id"])
+    except Exception:
+        _card("Can't load that game", "ESPN didn't return its play-by-play. Try another game.")
+        return
+    if not snaps:
+        _card("No plays found", "ESPN has no play-by-play for this game yet.")
+        return
+    left, right = st.columns([4, 6], gap="large")
+    with left:
+        i = st.slider("Snap", 1, len(snaps), 1, key=f"snap_{pick['id']}",
+                      help="Step through every snap. The call is made before the play happens.") - 1
+        s = snaps[i]
+        st.html(f'<div class="pc-sub"><b style="color:var(--pc-text)">{s["offense"]}: {s["text"]}</b></div>')
+        _play_note(s.get("play"), "What actually happened")
+    with right:
+        st.html('<div class="pc-section" style="margin-top:0">The call</div>')
+        render_call(s)
+
+
 @st.fragment
 def live():
     left, right = st.columns([7, 6], gap="large")
     with left:
-        st.html('<div class="pc-section" style="margin-top:0">Screen capture setup</div>')
+        st.html('<div class="pc-section" style="margin-top:0">Screen capture setup</div>'
+                '<div class="pc-section-sub">For games ESPN doesn\'t carry, or if its feed is down.</div>')
         text = live_capture()
         with st.expander("Settings"):
             my_team = st.selectbox("Team with the ball", ["Read it from the scorebug"] + teams(),
@@ -102,4 +203,9 @@ def live():
         show_call(src, my_team, opp, score_fallback)
 
 
-live()
+source = st.segmented_control("Source", ["ESPN live feed", "Screen share"], default="ESPN live feed",
+                              key="live_source", label_visibility="collapsed") or "ESPN live feed"
+if source == "ESPN live feed":
+    espn_mode()
+else:
+    live()
