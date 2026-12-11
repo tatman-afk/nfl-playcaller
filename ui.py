@@ -120,11 +120,11 @@ header[data-testid="stHeader"] { background: rgba(245,245,247,.8); backdrop-filt
   border-top: 1px solid var(--pc-border); padding-top: 16px; }
 .pc-stat { padding-right: 12px; }
 .pc-stat + .pc-stat { padding-left: 16px; border-left: 1px solid var(--pc-border); }
-.pc-stat .k { font-size: 12px; color: var(--pc-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-stat .k { font-size: 12px; color: var(--pc-faint); line-height: 1.35; }
 .pc-stat .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; margin-top: 2px; }
 .pc-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
 .pc-stats.two .pc-stat:nth-child(3) { border-left: 0; padding-left: 0; }
-.pc-stat .s { font-size: 13px; color: var(--pc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-stat .s { font-size: 13px; color: var(--pc-muted); line-height: 1.4; }
 .pc-section { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; margin: 34px 0 4px; color: var(--pc-text); }
 .pc-section-sub { font-size: 15px; color: var(--pc-muted); margin-bottom: 14px; line-height: 1.47; letter-spacing: -0.01em; }
 
@@ -159,6 +159,22 @@ header[data-testid="stHeader"] { background: rgba(245,245,247,.8); backdrop-filt
   .pc-opt .v { grid-column: 2; grid-row: 1 / span 2; text-align: right; margin: 0; white-space: nowrap; }
   .pc-opt .v .u { display: block; margin-left: 0; }
 }
+
+/* Coverage list: name + plain meaning, share, bar (this defense) with a tick (league) */
+.pc-cvs { display: grid; gap: 12px; margin: 14px 0 6px; }
+.pc-cv { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n v" "b b";
+  column-gap: 12px; row-gap: 6px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.pc-cv .n { grid-area: n; font-size: 15px; font-weight: 600; color: var(--pc-text); min-width: 0; }
+.pc-cv .n span { display: block; font-size: 12px; font-weight: 400; color: var(--pc-muted); margin-top: 1px; }
+.pc-cv .v { grid-area: v; font-size: 15px; font-weight: 600; color: var(--pc-text); }
+.pc-cv .b { grid-area: b; position: relative; height: 6px; border-radius: 3px; background: var(--pc-surface); }
+.pc-cv .b i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--pc-blue); }
+.pc-cv .b b { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px;
+  background: var(--pc-text); }
+.pc-cv.dim .n, .pc-cv.dim .v { font-weight: 400; color: var(--pc-muted); font-size: 13px; }
+.pc-cvs.tight { gap: 9px; margin: 10px 0 4px; }
+.pc-cvs.tight .pc-cv .n, .pc-cvs.tight .pc-cv .v { font-size: 14px; font-weight: 500; }
+.pc-cv-key { font-size: 12px; color: var(--pc-muted); margin-bottom: 4px; }
 
 /* Route mix: bar = recommended share, tick = how often QBs target it */
 .pc-rts { display: grid; gap: 10px; margin-top: 12px; }
@@ -261,15 +277,31 @@ def scout_for(down, togo, yardline, **kw):
     return scout(_pd.DataFrame([situation_row(down, togo, yardline, **kw)]), kw.get("defense"))
 
 
+COVERAGE_TEXT = {"Cover 0": "Man, no deep safety (usually a blitz)", "Cover 1": "Man, one deep safety",
+                 "Cover 2": "Zone, two deep safeties", "Cover 3": "Zone, three deep defenders",
+                 "Cover 4": "Quarters zone, four deep", "Cover 6": "Quarters one side, Cover 2 the other",
+                 "2-Man": "Man underneath, two deep safeties"}
+
+
 def scout_html(s):
     """Defense scouting card: likely coverages, safety look, blitz, and edges that held up."""
     if not s:
         return ""
     who = e(s["defense"]) if s["defense"] else "A league-average defense"
     cov = sorted(s["coverage"].items(), key=lambda kv: -kv[1])
-    bar = "".join(f'<i style="flex:{p:.4f};opacity:{.95 - .11 * i:.2f}" title="{e(c)}: {p:.0%}"></i>'
-                  for i, (c, p) in enumerate(cov))
-    lab = "".join(f'<span style="flex:{max(p, .1):.4f}">{e(c)} · {p:.0%}</span>' for c, p in cov if p >= .06)
+    league = s.get("coverage_league", {})
+    top = max(p for _, p in cov)
+    show = [(c, p) for c, p in cov if p >= .03]
+    other = sum(p for c, p in cov if p < .03)
+    rows = []
+    for c, p in show:
+        tick = (f'<b style="left:{min(league[c] / top, 1) * 100:.1f}%"></b>' if s["defense"] and c in league else "")
+        rows.append(f'<div class="pc-cv"><div class="n">{e(c)}<span>{e(COVERAGE_TEXT.get(c, ""))}</span></div>'
+                    f'<div class="v">{p:.0%}</div><div class="b"><i style="width:{p / top * 100:.1f}%"></i>{tick}</div></div>')
+    if other >= .005:
+        rows.append(f'<div class="pc-cv dim"><div class="n">Other</div><div class="v">{other:.0%}</div></div>')
+    key = ("Bars: this defense here. Dark ticks: the league in the same spot." if s["defense"] else
+           "League average in this spot.")
     lg = (lambda v: f"league {v:.0%}") if s["defense"] else (lambda v: "league, this spot")
     stats = (stat("One deep safety", f"{s['one_high']:.0%}", f"Cover 0/1/3 · {lg(s['one_high_league'])}")
              + stat("Blitz (5+ rushers)", f"{s['blitz']:.0%}", lg(s["blitz_league"])))
@@ -285,7 +317,7 @@ def scout_html(s):
            "Pick an opponent to see that defense's habits.")
     return (f'<div class="pc-card pc-anim"><div class="pc-eyebrow"><span class="dot"></span>Scouting the defense</div>'
             f'<div class="pc-sub" style="margin-top:4px">{who} in this spot is likely to play</div>'
-            f'<div class="pc-looks">{bar}</div><div class="pc-looks-l">{lab}</div>'
+            f'<div class="pc-cvs">{"".join(rows)}</div><div class="pc-cv-key">{key}</div>'
             f'<div class="pc-stats two">{stats}</div>'
             + ('<div class="pc-sub" style="margin-top:12px"><b style="color:var(--pc-text)">What has held up vs. these looks</b><br>'
                + "<br>".join(notes) + "</div>" if notes else "")
@@ -523,12 +555,11 @@ def fourth_html(f4):
 def kills_html(k, seen=None):
     unit = "% win" if k["rank_by"] == "win" else " pts"
     looks = k["looks"]
-    shades = {"5 or fewer": .35, "6": .55, "7": .75, "8+": .95}
-    bar = "".join(f'<i style="flex:{p:.4f};opacity:{shades.get(l, .6)}" title="{e(l)} in the box: {p:.0%}"></i>'
-                  for l, p in looks.items())
-    lab = "".join(f'<span style="flex:{max(p, .08):.4f}">{e(l)} · {p:.0%}</span>' for l, p in looks.items())
-    out = (f'<div class="pc-sub" style="margin-top:2px">Likely box looks (defenders in the box)</div>'
-           f'<div class="pc-looks">{bar}</div><div class="pc-looks-l">{lab}</div>')
+    top = max(looks.values()) if looks else 1
+    rows = "".join(f'<div class="pc-cv"><div class="n">{e(l)} in the box</div><div class="v">{p:.0%}</div>'
+                   f'<div class="b"><i style="width:{p / top * 100:.1f}%"></i></div></div>' for l, p in looks.items())
+    out = (f'<div class="pc-sub" style="margin-top:2px">How many defenders they\'re likely to put in the box</div>'
+           f'<div class="pc-cvs tight">{rows}</div>')
     for n, p in enumerate(k["pairs"], 1):
         now = (f'<div class="now">With {e(seen)} in the box: go with {e(p["by_look"][seen])}</div>'
                if seen and seen in p["by_look"] else "")
