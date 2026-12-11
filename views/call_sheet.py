@@ -133,8 +133,8 @@ with tab_call:
     with right:
         st.html('<div class="pc-section" style="margin-top:0">The call mix</div>'
                 '<div class="pc-section-sub">Bars: how often the model would call each play here. Dark ticks: how '
-                'often this offense calls it (league average if no team is picked). It starts from that mix and leans toward what works; the top call is '
-                'drawn from this mix so the defense can\'t key on it. Gray plays are rare here. Hover for details.</div>')
+                'often this offense calls it (league average if no team is picked). It starts from that mix and leans toward what works; the call is the '
+                'play this mix rates highest. Gray plays are rare here. Hover for details.</div>')
         st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
         st.html(scout_html(scout_for(**kw)))
         _pass = sheet[sheet.realistic & sheet.play.isin(["Dropback pass", "Play-action pass"])]
@@ -236,13 +236,14 @@ at least {rm['min_ess']:.0%} effective sample size.
 
     ru = json.load(open("report_uncertainty.json"))
     gp, gw, cal = ru["mix_gain_points"], ru["mix_gain_win"], ru["calibration_points"]
+    tp = ru["top_play_gain_points"]
     ci = lambda x, f="+.3f": f"95%: {x['ci95'][0]:{f}} to {x['ci95'][1]:{f}}"
     st.html('<div class="pc-section">How sure are these numbers?</div>'
             f'<div class="pc-section-sub">Intervals from resampling whole 2025 games {ru["bootstrap_draws"]:,} times '
             f'({gp["snips"]["games"]} games), since plays in one game aren\'t independent.</div>'
             '<div class="pc-stats" style="border-top:0;padding-top:0;margin-top:8px">'
-            + stat("Mix vs. coaches", f"{gp['snips']['estimate']:+.3f}", ci(gp["snips"]))
-            + stat("Doubly robust", f"{gp['doubly_robust']['estimate']:+.3f}", ci(gp["doubly_robust"]))
+            + stat("Model's call vs. coaches", f"{tp['snips']['estimate']:+.3f}", ci(tp["snips"]))
+            + stat("Whole mix vs. coaches", f"{gp['snips']['estimate']:+.3f}", ci(gp["snips"]))
             + stat("Late game", f"{gw['snips']['estimate']:+.2f}%", ci(gw["snips"], "+.2f"))
             + stat("Play values: slope", f"{cal['value_slope']['estimate']:.2f}", ci(cal["value_slope"], ".2f"))
             + "</div>")
@@ -310,7 +311,8 @@ on the field, and the referee crew's history. Nothing from the future leaks in.
 #### The call
 Coaches' mix for this spot, tilted toward plays the outcome model rates higher. The tilt strength is set
 by off-policy evaluation on real 2024 results and checked on 2025 ([src/tune_mix.py](src/tune_mix.py)).
-The top call is drawn from that mix, the same way a coordinator mixes calls to stay unpredictable.
+The call is the realistic play the mix rates highest, with no randomness. On 2025 games that beat what each
+offense actually called by +0.046 pts/play (95% CI +0.029 to +0.063).
 
 #### Team and coach habits
 - Pick an offense and the baseline becomes that team's own habits under its head coach: how often it
@@ -330,7 +332,7 @@ The top call is drawn from that mix, the same way a coordinator mixes calls to s
   two-minute warning); to run the clock down for a winning field goal when the defense is out of
   timeouts; or in the last 20 seconds of the half at your own 30 or deeper.
 - **Run the clock** when leading in the last 5:00. Runs beat passes in win chance there on every down in 2016–25.
-- **Two-minute drill** when racing the clock: no random draw, the mix's top play (nearly always a pass).
+- **Two-minute drill** when racing the clock: the mix's top play (nearly always a pass).
 - **Last play** (7 seconds or less): a field goal now if it ties or wins, else a throw into the end zone.
 - **Overtime**: 10 minutes and 2 timeouts each. On 4th down when trailing, punting ends the game, so it's never offered.
 - Checked against every 2016–25 2nd- and 4th-quarter play ([src/validate_clock.py](src/validate_clock.py)).

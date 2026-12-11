@@ -1,7 +1,7 @@
 """Clock management late in halves: when the clock matters more than the play's value.
 
 The play-type models learn from coaches' calls, and they never saw a kneel-down (kneels aren't a
-play type). And the call is normally drawn at random from the call mix, which late in a game could
+play type). And the call mix, left alone, could
 come up "pass" while protecting a lead. These rules come first. Each was checked against every
 2016-25 regular-season play in the 2nd and 4th quarters (src/validate_clock.py, report_clock.json):
 
@@ -10,7 +10,7 @@ come up "pass" while protecting a lead. These rules come first. Each was checked
   clock   Leading in the last 5:00: run. Runs added more win chance than passes there on every down,
           even 3rd down, because an incompletion stops the clock. Coaches ran 77%.
   hurry   Trailing in the last 2:00 (or with no timeouts in the last 4:00, or by 9+ in the last 5:00),
-          or a 2-minute drill before the half: no random draw, call the mix's top play (a pass in
+          or a 2-minute drill before the half: call the mix's top play (a pass in
           almost every case). Runs are NOT ruled out: in 2016-25 they didn't do worse than passes in
           these spots, likely because defenses play soft against a hurry-up.
 

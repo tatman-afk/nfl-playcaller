@@ -80,7 +80,7 @@ def render_call(g, note=None, side=None):
     with side if side is not None else st.container():
         st.html('<div class="pc-section"' + (' style="margin-top:18px"' if side is not None else '') +
                 '>The call mix</div><div class="pc-section-sub">Bars: how often the model would call each play '
-                'here. Dark ticks: how often this offense calls it (its own habits this season). This snap\'s call is drawn from this mix.</div>')
+                'here. Dark ticks: how often this offense calls it (its own habits this season). The call is the play this mix rates highest.</div>')
         st.altair_chart(ranked_chart(sh), width="stretch", theme=None)
         st.html(scout_html(scout_for(**lk)))
         _pass = sh[sh.realistic & sh.play.isin(["Dropback pass", "Play-action pass"])]

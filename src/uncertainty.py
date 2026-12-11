@@ -78,6 +78,23 @@ def wilson(p, n, z=1.96):
     return [round(float(c - h), 3), round(float(c + h), 3)]
 
 
+def top_play_gain(P, Q, a, r, beta, games):
+    """The app's call: always the realistic play the mix rates highest (no randomness)."""
+    from train_concepts import MIN_TENDENCY
+    T = np.where(P >= MIN_TENDENCY, tilt(P, Q, beta), -1)
+    pi = T.argmax(1)
+    n = np.arange(len(a))
+    w = (pi == a) / P[n, a]
+    dr_terms = Q[n, pi] + w * (r - Q[n, a]) - r
+
+    def snips(k):
+        return (k * w * r).sum() / (k * w).sum() - (k * r).sum() / k.sum()
+    out = dict(snips=game_bootstrap(games, snips), doubly_robust=game_bootstrap(games, lambda k: (k * dr_terms).sum() / k.sum()))
+    out["ess"] = float(w.sum() ** 2 / (w ** 2).sum() / len(w))
+    out["coach_made_same_call"] = float((pi == a).mean())
+    return out
+
+
 def main():
     M = pickle.load(open("models_concepts_eval.pkl", "rb"))
     mix = json.load(open("report_mix.json"))
@@ -86,6 +103,10 @@ def main():
     for name, key, late in [("points", "outcome", False), ("win", "outcome_wp", True)]:
         P, Q, a, r, te = season(df, M, 2025, key, late)
         rep[f"mix_gain_{name}"] = mix_gain(P, Q, a, r, mix[name]["beta"], te.game_id.values)
+        rep[f"top_play_gain_{name}"] = top_play_gain(P, Q, a, r, mix[name]["beta"], te.game_id.values)
+        t = rep[f"top_play_gain_{name}"]
+        print(f"{name} top play: SNIPS {t['snips']['estimate']:+.4f} 95% {t['snips']['ci95']} | DR "
+              f"{t['doubly_robust']['estimate']:+.4f} {t['doubly_robust']['ci95']} | ESS {t['ess']:.2f}")
         if name == "points":
             rep["calibration_points"] = calibration(Q, a, P, r, te.game_id.values)
         g = rep[f"mix_gain_{name}"]

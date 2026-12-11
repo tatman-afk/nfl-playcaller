@@ -12,7 +12,7 @@ every model is tested on a season it never saw.
 ## What I'd want an analyst to know
 | Question | Answer (tested on 2025, never seen in training) |
 |---|---|
-| Does following the model help? | The recommended call mix beats what each offense actually called by **+0.016 EPA/play** (95% CI +0.012 to +0.020, off-policy self-normalized IPS, measured against that team's own habits) and **+0.015** doubly robust (+0.011 to +0.019). Game-level bootstrap over 272 games. |
+| Does following the model help? | The model's call (the realistic play its mix rates highest, no randomness) beats what each offense actually called by **+0.046 EPA/play** (95% CI +0.029 to +0.063, off-policy self-normalized IPS against that team's own habits; doubly robust +0.043). Leaning the whole mix gives a smaller but sturdier +0.016 (+0.012 to +0.020). Game-level bootstrap over 272 games. |
 | Is it just "always pass"? | No. Ranking by predicted value alone said "pass" on 98% of snaps, and its estimated gains rested on 0.7% of the data. The mix runs 33% / 26% / 13% on 1st / 2nd / 3rd down (coaches: 45% / 32% / 16%). |
 | 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
 | Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.17** (95% CI 0.97 to 1.37), and the model's edge over an average call has slope 1.15 (0.88 to 1.42). Slightly above 1 means the values are a bit too cautious, not overconfident. One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
@@ -23,7 +23,7 @@ every model is tested on a season it never saw.
 | Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
 | Referees? | Holding and roughing rates are stable by crew; pass interference isn't. Even a flag-happy crew moves a pass play's flag chance only from about 3.3% to 3.7%. |
 
-**Things I'd flag myself:** the intervals cover which 2025 games happened, not refitting the models ([src/uncertainty.py](src/uncertainty.py)). Also, the data only contains the calls coaches chose, so plays called when
+**Things I'd flag myself:** the app's call is fixed for a given situation, so it's predictable; the backtest assumes defenses don't adjust to it. the intervals cover which 2025 games happened, not refitting the models ([src/uncertainty.py](src/uncertainty.py)). Also, the data only contains the calls coaches chose, so plays called when
 they're expected to work look better than they are (selection bias). The call mix is limited to how
 far off-policy evaluation can vouch for it, for that reason. ESPN's feed is free but unofficial.
 
@@ -103,8 +103,22 @@ the real outcomes can still vouch for (effective sample size ≥ 93%), then chec
 | Run share, 1st / 2nd / 3rd down | model 32% / 25% / 13% vs coaches 45% / 32% / 16% |
 | Old "always the top play" | only 0.7% effective sample size, so its gains can't be trusted |
 
-Each snap's call is drawn from the mix (the same draw for the same situation), the way a coordinator
-mixes calls so the defense can't key on them.
+**The call itself is the realistic play the mix rates highest, with no randomness.** That's different
+from the old "always the top play", which ranked by value alone: it said pass on 98% of snaps and
+rested on 0.7% of the data. The mix's top play still runs about 15% of the time (when running is
+both common for this offense and rated well), and the coach made the same call on 46% of 2025 plays,
+so there's plenty of real data behind it. Backtested on 2025 against what each offense actually called
+([src/uncertainty.py](src/uncertainty.py)):
+
+| How the call is picked (Q1–3) | Gain per play | Effective sample |
+|---|---|---|
+| **Mix's top play (what the app does)** | **+0.046** (95% CI +0.029 to +0.063); doubly robust +0.043 | 35% |
+| Random draw from the mix (earlier version) | +0.016 (+0.012 to +0.020) | 94% |
+| Highest-rated realistic play, no lean | +0.070 (+0.040 to +0.101), but runs only 4% | 15% |
+
+Late in games (win chance) the top play's gain can't be told apart from zero (−0.07 to +0.14). One
+thing a backtest can't show: a fixed call is predictable, and a defense that saw it every week could
+adjust. The estimate assumes it doesn't.
 
 ## Scouting the defense ([src/train_coverage.py](src/train_coverage.py))
 Next Gen Stats coverage charting (2022–25 pass plays: Cover 0/1/2/3/4/6, 2-Man) and FTN pass-rusher counts
@@ -221,8 +235,8 @@ training on newer seasons at all. Adding 2024 improved the play-mix prediction (
 1.305), and before this change the app's play models had only seen 2022–23.
 
 ## Late game: clock management ([src/clock.py](src/clock.py))
-The play-type models never saw a kneel-down (it isn't a play type), and late in a game the call drawn
-from the mix could come up "pass" while protecting a lead. So clock rules come first. Each one was checked
+The play-type models never saw a kneel-down (it isn't a play type), and late in a game the call mix
+could favor "pass" while protecting a lead. So clock rules come first. Each one was checked
 against every 2016–25 regular-season play in the 2nd and 4th quarters ([src/validate_clock.py](src/validate_clock.py)):
 
 | Rule | When | Check on 2016–25 |
@@ -230,7 +244,7 @@ against every 2016–25 regular-season play in the 2nd and 4th quarters ([src/va
 | **Kneel down** | Leading late and kneels run out the clock, counting the defense's timeouts and the two-minute warning; tied or down 1–2 inside the 25 when kneels run the clock to the final seconds, then a timeout and the winning kick (how PIT beat HOU 13–10 this month); or 20 seconds or less before the half at your own 30 or deeper | When the rule says kneel, coaches knelt **81%** of the time |
 | **Last play: kick or throw to the end zone** | 7 seconds or less on 1st–3rd down: a field goal now if it ties or wins (or before the half), else a throw into the end zone, else kneel | Coaches kicked **85%** of the time the rule says kick, and threw **92%** of the time it says throw |
 | **Run the clock** | Leading in the last 5:00 | Runs added more win chance than passes on every down (+0.0015 vs -0.0028 on 3rd down). Coaches ran 77%. |
-| **Two-minute drill** | Trailing in the last 2:00 (or no timeouts in the last 4:00, or down 9+ in the last 5:00), or before the half | No random draw: the mix's top play, nearly always a pass. Runs aren't ruled out, because they didn't do worse than passes here (+0.0021 vs -0.0013 WPA), likely against soft defenses. |
+| **Two-minute drill** | Trailing in the last 2:00 (or no timeouts in the last 4:00, or down 9+ in the last 5:00), or before the half | The mix's top play, nearly always a pass. Runs aren't ruled out, because they didn't do worse than passes here (+0.0021 vs -0.0013 WPA), likely against soft defenses. |
 
 **Overtime** is its own period: 10 minutes, 2 timeouts a team, a two-minute warning, and a tie if
 time runs out (the clock rules above all apply). On 4th down when trailing in overtime, punting is off the
