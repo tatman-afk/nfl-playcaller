@@ -16,6 +16,7 @@ every model is tested on a season it never saw.
 | Is it just "always pass"? | No. Ranking by predicted value alone said "pass" on 98% of snaps, and its estimated gains rested on 0.7% of the data. The mix runs 33% / 26% / 13% on 1st / 2nd / 3rd down (coaches: 45% / 32% / 16%). |
 | 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
 | Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.17** (95% CI 0.97 to 1.37), and the model's edge over an average call has slope 1.14 (0.87 to 1.41). Slightly above 1 means the values are a bit too cautious, not overconfident. One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
+| Routes? | For a pass, which route to feature as the target: when the model rated a route above an average target here, it did better by about that much (slope **1.09**, 95% CI 0.90 to 1.30). The route mix gains **+0.018 EPA per targeted pass** (+0.015 to +0.022). Only the targeted route is charted, so this isn't a full concept. |
 | Late game? | Ranking by win probability: +0.05% win chance per play (95% CI −0.004 to +0.099; doubly robust −0.03 to +0.09). Both intervals reach zero, so this one is suggestive, not proven. |
 | Late-game clock? | Kneels when the clock can be run out (coaches knelt 81% of the time the rule fires), kicks or throws to the end zone on the last play (85% / 92% agreement) and always runs when protecting a lead in the last 5:00, which beat passing in win chance on every down in 2016–25. |
 | Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
@@ -119,6 +120,28 @@ coverages are harder to pass against in general, but the call-specific differenc
 same edge vs. one-high or two-high safeties. So scouting is shown next to the call, not baked into it.
 Route hints (routes thrown to that beat a coverage in both periods) are labeled as weaker evidence,
 because the QB picks the target after reading the coverage.
+
+## Routes for the pass ([src/train_routes.py](src/train_routes.py))
+
+When the call is a pass, the app suggests which route to feature as the target. The data has a limit:
+nflverse charts only the **targeted** receiver's route (the one the QB threw to), not all five routes,
+so it can't name a full concept like Mesh or Smash. The charting also changed its labels in 2023
+(Flat and Out became Quick out, Deep out and Swing), so routes are grouped into ones that mean the same
+thing in every season: slant, hitch/curl, out/flat, dig, crosser, angle, post, corner, go and wheel
+([src/routes.py](src/routes.py)).
+
+- **Value:** what a target on each route is worth in this situation vs an average target (EPA, or win
+  chance late). Tested on 2025: when the model rated a route higher, it went better by about as much
+  (slope 1.09, 95% CI 0.90–1.30, 272 games). Targets it "loved" averaged +0.21 pts vs an
+  average target; ones it "hated", −0.11. On 3rd & 7+, short routes (out/flat, slant, crosser) lose
+  value and routes past the sticks (dig, post, corner, go) gain it.
+- **The mix:** ranking by value alone says "post" almost every snap, because a targeted post is
+  thrown when it's open. So, like the play mix, the app starts from how often QBs target each route
+  here and leans toward value. It leans as far as off-policy evaluation stays trustworthy (ESS ≥ 0.93
+  on 2024): beta 1 for points, 0.5 late. On 2025: **+0.018 EPA per targeted pass** (95% CI
+  +0.015 to +0.022) and +0.08% win chance late (+0.03 to +0.13).
+- **Caveat:** "when this route was the target" isn't the same as "design the play around it". The QB
+  threw there because it was open. Read it as a lean, the same way the coverage route hints are.
 
 ## Late game: win probability
 Expected points ignore the clock. Up 4 with two minutes left, an incomplete pass stops the clock,
@@ -402,6 +425,7 @@ PYTHONPATH=src .venv/bin/python src/train_concepts.py
 PYTHONPATH=src .venv/bin/python src/train_box.py       # box looks (kill calls)
 PYTHONPATH=src .venv/bin/python src/train_fourth.py    # 4th down
 PYTHONPATH=src .venv/bin/python src/tune_mix.py         # call mix (off-policy evaluation)
+PYTHONPATH=src .venv/bin/python src/train_routes.py     # routes for the pass
 PYTHONPATH=src .venv/bin/python src/train_coverage.py    # defense scouting
 PYTHONPATH=src .venv/bin/python src/tune_recency.py     # does weighting newer seasons help? (~30 min)
 PYTHONPATH=src .venv/bin/python src/uncertainty.py      # confidence intervals + calibration

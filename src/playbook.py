@@ -61,6 +61,10 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
             # Deep = 20+ air yards; inside the 25 there isn't room, so don't suggest it. Inside your own 5
             # a deep drop risks a safety, which the depth model can't see (it learns from thrown balls only).
             r["throw"] = "deep" if d["deep"] > d["short"] and 25 <= yardline <= 95 else "short"
+            rs = route_sheet(down, togo, yardline, c, rank_by, row=row, **kw)
+            ok = rs[rs.realistic].sort_values("vs_avg", ascending=False)
+            r["routes"] = ", ".join(ok[ok.vs_avg > 0].route.head(2))        # lean toward
+            r["routes_away"] = ok.route.iloc[-1] if len(ok) and ok.vs_avg.iloc[-1] < 0 else ""
         rows.append(r)
     sheet = pd.DataFrame(rows)
     sheet["realistic"] = sheet.called_here >= MIN_TENDENCY
@@ -112,6 +116,30 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
 
 
 BOX = pickle.load(open("box_model.pkl", "rb"))
+ROUTES = pickle.load(open("routes_models.pkl", "rb"))   # src/train_routes.py
+
+
+def route_sheet(down, togo, yardline, concept="Dropback pass", rank_by="auto", row=None, **kw):
+    """Which route to feature as the primary target on this pass. share = how often it's the
+    target here; value = what a target on it is worth here vs an average target (EPA, or win-chance
+    points late); mix = share tilted toward value by the off-policy-tuned beta (src/train_routes.py)."""
+    from routes import ROUTE_LIST
+    if rank_by == "auto":
+        rank_by = "win" if kw.get("qtr", 1) >= LATE_QTR else "points"
+    if row is None:
+        row = pd.DataFrame([situation_row(down, togo, yardline, **kw)])
+    c = ROUTES["cats"]
+    share = ROUTES["tendency"].predict_proba(prep(row.assign(concept=concept), FEATURES + ["concept"], c))[0]
+    X = pd.concat([row.assign(concept=concept, route=r) for r in ROUTE_LIST], ignore_index=True)
+    Xp = prep(X, FEATURES + ["concept", "route"], c)
+    d = pd.DataFrame(dict(route=ROUTE_LIST, epa=ROUTES["value"].predict(Xp), win=ROUTES["value_wp"].predict(Xp), share=share))
+    d["score"] = d.win if rank_by == "win" else d.epa
+    d["vs_avg"] = d.score - (d.score * d.share).sum()
+    b = ROUTES["beta"]["win" if rank_by == "win" else "points"]
+    t = d.share * np.exp(b * (d.score - d.score.max()))
+    d["mix"] = t / t.sum()
+    d["realistic"] = d.share >= ROUTES["min_share"]
+    return d.sort_values(["realistic", "mix"], ascending=False).reset_index(drop=True)
 RUNS, PASSES = ["QB sneak", "Inside run", "Outside run"], ["Dropback pass", "Play-action pass", "Screen", "RPO"]
 
 

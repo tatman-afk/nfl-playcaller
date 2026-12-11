@@ -10,7 +10,7 @@ from capture import live_capture
 from playbook import no_kill_reason
 from scorebug import parse_best as parse_scorebug
 from ui import (hero, details, referees, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
-                scout_for, scout_html,
+                routes_for, routes_html, scout_for, scout_html,
                 scorebug_html, sheet_for, teams)
 
 EXAMPLES = {
@@ -83,6 +83,12 @@ def render_call(g, note=None, side=None):
                 'here. Dark ticks: how often NFL coaches do. This snap\'s call is drawn from this mix.</div>')
         st.altair_chart(ranked_chart(sh), width="stretch", theme=None)
         st.html(scout_html(scout_for(**lk)))
+        _pass = sh[sh.realistic & sh.play.isin(["Dropback pass", "Play-action pass"])]
+        _plan = sh.attrs.get("clock")
+        if len(_pass) and not (_plan and _plan["mode"] in ("hail", "kneel", "kick_now")):
+            _rk = {k: v for k, v in lk.items() if k != "rank_by"}
+            st.html(routes_html(routes_for(_pass.iloc[0].play, rank_by="auto", **_rk), _pass.iloc[0].play,
+                                by_win=sh.attrs.get("rank_by") == "win"))
     kk = kills_for(rank_by="auto", **lk)
     st.html('<div class="pc-section">Call + kill</div>')
     st.html(kills_html(kk))

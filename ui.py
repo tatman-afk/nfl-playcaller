@@ -7,7 +7,7 @@ import altair as alt
 import streamlit as st
 
 sys.path.insert(0, "src")
-from playbook import OPTION_NAMES, call_sheet, fourth_down, kill_pairs  # noqa: E402
+from playbook import OPTION_NAMES, call_sheet, fourth_down, kill_pairs, route_sheet  # noqa: E402
 from matchup import scout  # noqa: E402
 from recommend import PLAYS, recommend, situation_row  # noqa: E402
 
@@ -160,6 +160,21 @@ header[data-testid="stHeader"] { background: rgba(245,245,247,.8); backdrop-filt
   .pc-opt .v .u { display: block; margin-left: 0; }
 }
 
+/* Route mix: bar = recommended share, tick = how often QBs target it */
+.pc-rts { display: grid; gap: 10px; margin-top: 12px; }
+.pc-rt { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "n v d" "b b b";
+  align-items: baseline; column-gap: 12px; row-gap: 5px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pc-rt .n { grid-area: n; color: var(--pc-text); white-space: nowrap; }
+.pc-rt .n span { font-size: 9px; color: var(--pc-muted); margin-left: 2px; }
+.pc-rt.up .n span { color: var(--pc-blue); }
+.pc-rt .b { grid-area: b; position: relative; height: 6px; border-radius: 3px; background: var(--pc-surface); }
+.pc-rt .b i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--pc-blue); opacity: .85; }
+.pc-rt.down .b i { opacity: .4; }
+.pc-rt .b b { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px;
+  background: var(--pc-text); }
+.pc-rt .v { grid-area: v; text-align: right; font-weight: 600; color: var(--pc-text); }
+.pc-rt .d { grid-area: d; text-align: right; color: var(--pc-muted); white-space: nowrap; min-width: 62px; }
+
 /* Box looks + kills */
 .pc-looks { display: flex; gap: 3px; height: 8px; margin: 10px 0 8px; }
 .pc-looks i { display: block; border-radius: 4px; background: var(--pc-blue); min-width: 3px; }
@@ -281,6 +296,38 @@ def scout_html(s):
 
 
 @st.cache_data(max_entries=256)
+def routes_for(concept, **kw):
+    return route_sheet(concept=concept, **kw)
+
+
+def routes_html(rs, concept, by_win=False):
+    """Route card: the route mix for this pass (bars) vs how often coaches target each route
+    (ticks), and which to lean toward or away from."""
+    r = rs[rs.realistic].sort_values("mix", ascending=False)
+    unit = " win pts" if by_win else " pts"
+    rows = []
+    for x in r.itertuples():
+        tone = "up" if x.mix > x.share * 1.08 else "down" if x.mix < x.share / 1.08 else ""
+        arrow = {"up": "▲", "down": "▼"}.get(tone, "")
+        rows.append(f'<div class="pc-rt {tone}"><div class="n">{e(x.route)} <span>{arrow}</span></div>'
+                    f'<div class="b"><i style="width:{x.mix / r.mix.max() * 100:.1f}%"></i>'
+                    f'<b style="left:{min(x.share / r.mix.max(), 1) * 100:.1f}%"></b></div>'
+                    f'<div class="v">{x.mix:.0%}</div><div class="d">{x.vs_avg:+.2f}{unit}</div></div>')
+    ok = r.sort_values("vs_avg", ascending=False)
+    toward = [x for x in ok.itertuples() if x.vs_avg > 0][:2]
+    away = ok.iloc[-1] if len(ok) and ok.vs_avg.iloc[-1] < 0 else None
+    head = ("Lean toward " + " and ".join(f"<b>{e(x.route)}</b>" for x in toward) if toward else "No route stands out")
+    if away is not None:
+        head += f"; lean away from <b>{e(away.route)}</b>"
+    return (f'<div class="pc-card pc-anim"><div class="pc-eyebrow"><span class="dot"></span>Routes for the {e(concept.lower())}</div>'
+            f'<div class="pc-sub" style="margin-top:4px">{head}.</div>'
+            f'<div class="pc-rts">{"".join(rows)}</div>'
+            f'<div class="pc-sub" style="margin-top:12px;font-size:12px">Bars: how often to target each route here. Dark ticks: how '
+            f'often NFL QBs do. Right: what a target on it is worth vs an average target. Built from the route '
+            f'the QB threw to (the only route charted), so it says what to feature, not the full concept.</div></div>')
+
+
+@st.cache_data(max_entries=256)
 def sheet_for(**kw):
     return call_sheet(**kw)
 
@@ -393,6 +440,7 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
                 f'<div class="pc-call">Kneel down</div><div class="pc-sub">{e(plan["reason"])}</div>'
                 f'<div class="pc-stats two">{stats}</div></div>')
     depth = f' <span class="depth">look {e(top.throw)}</span>' if isinstance(top.get("throw"), str) else ""
+    routes = top.get("routes") if isinstance(top.get("routes"), str) else ""
     sub = [f"Call it {top.mix:.0%} of the time here (coaches: {top.called_here:.0%})",
            f"worth {fmt(top.score)} per play" + (" (late game, so judged by win chance)" if by_win else "")]
     if kw.get("referee"):
@@ -404,6 +452,8 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
     if plan:
         sub[0] = f"{plan['title']} (coaches call {top.play} {top.called_here:.0%} of the time here)"
         notes.append(plan["reason"])
+    if routes and not (plan and plan["mode"] in ("hail", "kneel", "kick_now")):
+        notes.append(f"Routes: lean toward {routes}" + (f", away from {top.routes_away}" if top.get("routes_away") else "") + ".")
     if sheet.attrs["decided"]:
         notes.append("This game is mostly decided, so no call moves the win chance much.")
     if top.similar < 150:

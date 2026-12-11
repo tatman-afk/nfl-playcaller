@@ -9,7 +9,7 @@ from playbook import no_kill_reason, run_kill_text
 from recommend import RATINGS as RATINGS_NOW
 from recommend import DATA_INFO, default_lineup, roster
 from ui import (hero, details, C, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
-                ranked_chart, referees, run_pass_for, scorebug_html, scout_for, scout_html, sheet_for, stat, styled,
+                ranked_chart, referees, run_pass_for, routes_for, routes_html, scorebug_html, scout_for, scout_html, sheet_for, stat, styled,
                 teams)
 
 # ---- Sidebar: the situation ------------------------------------------------------------
@@ -134,6 +134,12 @@ with tab_call:
                 'drawn from this mix so the defense can\'t key on it. Gray plays are rare here. Hover for details.</div>')
         st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
         st.html(scout_html(scout_for(**kw)))
+        _pass = sheet[sheet.realistic & sheet.play.isin(["Dropback pass", "Play-action pass"])]
+        _plan = sheet.attrs.get("clock")
+        if len(_pass) and not (_plan and _plan["mode"] in ("hail", "kneel", "kick_now")):
+            _rk = {k: v for k, v in kw.items() if k != "rank_by"}
+            st.html(routes_html(routes_for(_pass.iloc[0].play, rank_by=RANK_BY, **_rk), _pass.iloc[0].play,
+                                by_win=sheet.attrs.get("rank_by") == "win"))
         st.html('<div style="height:8px"></div>')
 
         details(sheet, kw["referee"])
@@ -302,6 +308,12 @@ on the field, and the referee crew's history. Nothing from the future leaks in.
 Coaches' mix for this spot, tilted toward plays the outcome model rates higher. The tilt strength is set
 by off-policy evaluation on real 2024 results and checked on 2025 ([src/tune_mix.py](src/tune_mix.py)).
 The top call is drawn from that mix, the same way a coordinator mixes calls to stay unpredictable.
+
+#### Routes for the pass
+- For a pass, the route card shows how often to target each route here (bars) vs how often QBs do
+  (ticks), and what a target on it is worth vs an average one.
+- Only the targeted receiver's route is charted, so it says which route to feature, not the full concept.
+- Tested on 2025: the route values held up (slope 1.09), and the route mix gained +0.018 pts per targeted pass.
 
 #### The clock comes first late in halves
 - **Kneel down** when leading and kneels run out the clock (counting the defense's timeouts and the
