@@ -153,6 +153,12 @@ against every 2016–25 regular-season play in the 2nd and 4th quarters ([src/va
 | **Run the clock** | Leading in the last 5:00 | Runs added more win chance than passes on every down (+0.0015 vs -0.0028 on 3rd down). Coaches ran 77%. |
 | **Two-minute drill** | Trailing in the last 2:00 (or no timeouts in the last 4:00, or down 9+ in the last 5:00), or before the half | No random draw: the mix's top play, nearly always a pass. Runs aren't ruled out, because they didn't do worse than passes here (+0.0021 vs -0.0013 WPA), likely against soft defenses. |
 
+**Overtime** is its own period: 10 minutes, 2 timeouts a team, a two-minute warning, and a tie if
+time runs out (the clock rules above all apply). On 4th down when trailing in overtime, punting is off the
+table, since it ends the game, and so is a field goal that doesn't tie. In 2016–25, coaches punted 0 of 34
+times in that spot. Replaying BAL @ HOU (week 12), the model calls the 57-yard overtime field goal Houston
+made to win.
+
 Deep-throw advice is also turned off inside your own 5: the depth model learns from thrown balls only, so it
 can't see the safety risk of a long drop from your own end zone.
 

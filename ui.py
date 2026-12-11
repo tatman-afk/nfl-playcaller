@@ -324,7 +324,7 @@ def scorebug_html(off, deff, down, togo, yardline_100, qtr, clock, score_diff, t
     lead = "Tied" if score_diff == 0 else (f"Up {score_diff}" if score_diff > 0 else f"Down {-score_diff}")
     return (f'<div class="pc-bug" role="group" aria-label="Game situation">'
             f'{team(off or "OFF", s.get(off), tos, True)}{team(deff or "DEF", s.get(deff), opp_tos, False)}'
-            f'<div><div class="k">Quarter</div><div class="v">Q{qtr} {e(clock)}</div></div>'
+            f'<div><div class="k">Quarter</div><div class="v">{"OT" if qtr >= 5 else f"Q{qtr}"} {e(clock)}</div></div>'
             f'<div class="dd"><div class="k">Down</div><div class="v">{dd_text(down, togo, yardline_100)}</div></div>'
             f'<div><div class="k">Ball on</div><div class="v">{spot_text(yardline_100)}</div></div>'
             f'<div><div class="k">Score</div><div class="v">{lead}</div></div></div>')
@@ -433,7 +433,10 @@ def fourth_html(f4):
     for opt in ("go", "punt", "fg"):
         o = have.get(opt)
         if o is None:
-            why = (f"{f4['fg_distance']}-yard kick is out of range" if opt == "fg" else "Too close to punt")
+            ot = f4.get("ot_note")
+            why = ("Ends the game: you're trailing in overtime" if ot and opt == "punt" else
+                   "Doesn't tie it: you're down more than 3" if ot and opt == "fg" else
+                   f"{f4['fg_distance']}-yard kick is out of range" if opt == "fg" else "Too close to punt")
             cards.append(f'<div class="pc-opt off"><div class="n">{OPTION_NAMES[opt]}</div>'
                          f'<div class="v">—</div><div class="d">{why}</div></div>')   # noqa: RUF001
             continue
@@ -451,6 +454,8 @@ def fourth_html(f4):
     close = ' <span class="pc-tag">Close call</span>' if f4["close"] else ""
     basis = ("Compared by win probability, shown against the best option." if win else
              "Compared by expected points added.")
+    if f4.get("ot_note"):
+        basis = f4["ot_note"] + " " + basis
     return (f'<div class="pc-card pc-anim"><div class="pc-eyebrow"><span class="dot"></span>4th-down decision</div>'
             f'<div class="pc-call">{e(best)}{close}</div><div class="pc-sub">{basis}</div>'
             f'<div class="pc-opts-wrap"><div class="pc-opts">{"".join(cards)}</div></div></div>')

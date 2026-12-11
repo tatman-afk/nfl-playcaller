@@ -20,6 +20,9 @@ come up "pass" while protecting a lead. These rules come first. Each was checked
   last    7 seconds or less on 1st-3rd down: field goal now if it ties or wins (or before the half),
           else throw to the end zone, else kneel.
 
+Overtime (qtr 5) is treated as a late period: 10 minutes, 2 timeouts, a two-minute warning, and a
+regular-season tie if it runs out. A field goal as time expires still wins, even on the first possession.
+
 Tested and dropped: kneeling when tied at the end of regulation (coaches did it 28% of the time) and
 forcing runs to set up a late field goal when kneels can't run the clock out (passes did better in 468 plays).
 
@@ -52,7 +55,7 @@ def _kneel_out(secs, down, opp_timeouts, qtr, last_down=4, then_kick=False):
         if to > 0:
             to -= 1                      # defense stops the clock
             continue
-        if qtr in (2, 4) and t > 120 and t - PLAY_CLOCK < 120:
+        if qtr in (2, 4, 5) and t > 120 and t - PLAY_CLOCK < 120:
             t = 120                      # two-minute warning stops it
             continue
         t -= PLAY_CLOCK
@@ -75,8 +78,8 @@ def clock_plan(down, togo, yardline, score_diff=0, qtr=1, clock="15:00", timeout
     late = qtr >= 4
     lead = score_diff
     left = f"{s // 60}:{s % 60:02d}"
-    if late and lead > 0 and can_kneel_out(s, down, opp_timeouts, qtr if qtr == 4 else 0):
-        n = kneels_needed(s, down, opp_timeouts, qtr if qtr == 4 else 0)
+    if late and lead > 0 and can_kneel_out(s, down, opp_timeouts, qtr if qtr >= 4 else 0):
+        n = kneels_needed(s, down, opp_timeouts, qtr if qtr >= 4 else 0)
         tos = f"{opp_timeouts} timeout{'s' if opp_timeouts != 1 else ''}"
         return dict(mode="kneel", title="Kneel down", kneels=n,
                     reason=f"Victory formation. With {left} left and the defense holding {tos}, "
@@ -98,12 +101,13 @@ def clock_plan(down, togo, yardline, score_diff=0, qtr=1, clock="15:00", timeout
         if qtr == 2 or (late and lead == 0):
             return dict(mode="kneel", title="Kneel down",
                         reason=f"{left} left, too far to score: kneel and " + ("go to the locker room." if qtr == 2 else
-                                                                               "take it to overtime."))
+                                                                               "take it to overtime." if qtr == 4 else
+                                                                               "settle for the tie."))
     # Tied or down 1-2 in easy field-goal range: kneel the clock down to the last seconds, call
     # timeout, and kick to win as time expires.
     if (late and -2 <= lead <= 0 and yardline <= 25 and down <= 3 and timeouts >= 1
-            and _kneel_out(s, down, opp_timeouts, qtr if qtr == 4 else 0, last_down=3, then_kick=True)):
-        n = _kneel_out(s, down, opp_timeouts, qtr if qtr == 4 else 0, last_down=3, then_kick=True)
+            and _kneel_out(s, down, opp_timeouts, qtr if qtr >= 4 else 0, last_down=3, then_kick=True)):
+        n = _kneel_out(s, down, opp_timeouts, qtr if qtr >= 4 else 0, last_down=3, then_kick=True)
         return dict(mode="kneel", title="Kneel down", kneels=n,
                     reason=f"Kneel, then kick. {n} kneel{'s' if n != 1 else ''} and the defense is out of timeouts, so the "
                            f"clock runs down to the final seconds. Call timeout and kick a {yardline + 18}-yard field goal to "

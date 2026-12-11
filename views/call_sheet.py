@@ -24,11 +24,13 @@ with st.sidebar:
     togo = min(togo, yardline_100)  # can't need more yards than the end zone is away
     score = c2.number_input("Score (you − them)", -40, 40, 0)
     c1, c2 = st.columns(2)
-    qtr = c1.selectbox("Quarter", [1, 2, 3, 4], index=0, format_func=lambda q: f"Q{q}")
-    clock = c2.text_input("Clock", "15:00")
+    qtr = c1.selectbox("Quarter", [1, 2, 3, 4, 5], index=0, format_func=lambda q: "OT" if q == 5 else f"Q{q}")
+    clock = c2.text_input("Clock", "10:00" if qtr == 5 else "15:00",
+                          help="Overtime is 10 minutes in the regular season.")
     c1, c2 = st.columns(2)
-    timeouts = c1.selectbox("Your timeouts", [3, 2, 1, 0])
-    opp_timeouts = c2.selectbox("Their timeouts", [3, 2, 1, 0])
+    to_opts = [2, 1, 0] if qtr == 5 else [3, 2, 1, 0]   # 2 timeouts each in overtime
+    timeouts = c1.selectbox("Your timeouts", to_opts)
+    opp_timeouts = c2.selectbox("Their timeouts", to_opts)
     rank_choice = st.segmented_control(
         "Rank calls by", ["Auto", "Points", "Win chance"], default="Auto",
         help="Auto ranks by expected points through the 3rd quarter and by win probability "
@@ -308,6 +310,7 @@ The top call is drawn from that mix, the same way a coordinator mixes calls to s
 - **Run the clock** when leading in the last 5:00. Runs beat passes in win chance there on every down in 2016–25.
 - **Two-minute drill** when racing the clock: no random draw, the mix's top play (nearly always a pass).
 - **Last play** (7 seconds or less): a field goal now if it ties or wins, else a throw into the end zone.
+- **Overtime**: 10 minutes and 2 timeouts each. On 4th down when trailing, punting ends the game, so it's never offered.
 - Checked against every 2016–25 2nd- and 4th-quarter play ([src/validate_clock.py](src/validate_clock.py)).
 
 #### Honest limits

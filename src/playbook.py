@@ -219,13 +219,21 @@ def fourth_down(down, togo, yardline, rank_by="auto", **kw):
             continue
         opts.append(dict(option=o, name=OPTION_NAMES[o], epa=float(epa[o]), win=float(win[o]),
                          score=float(score[o]), teams=float(tend[i])))
+    ot_note = None
+    if kw.get("qtr", 1) >= 5 and kw.get("score_diff", 0) < 0:
+        # Trailing in overtime, the other team already has the lead: punting (or a field goal that
+        # doesn't tie) ends the game. In 2016-25 coaches punted 0 of 34 times here.
+        drop = {"punt"} | ({"fg"} if kw["score_diff"] < -3 else set())
+        opts = [o for o in opts if o["option"] not in drop]
+        ot_note = ("Overtime, trailing: a punt ends the game, so it's off the table."
+                   + (" A field goal doesn't tie it either." if "fg" in drop else ""))
     opts = sorted(opts, key=lambda d: -d["score"])
     best = opts[0]
     margin = best["score"] - opts[1]["score"] if len(opts) > 1 else None
     close = margin is not None and margin < (1.0 if rank_by == "win" else 0.1)
     return dict(options=opts, best=best["option"], margin=margin, close=close,
                 go_convert=float(epa["go_convert"]), fg_make=float(epa["fg_make"]), fg_distance=int(yardline + 18),
-                fg_in_range=yardline + 18 <= MAX_FG, rank_by=rank_by, wp=float(X.wp.iloc[0]))
+                fg_in_range=yardline + 18 <= MAX_FG, rank_by=rank_by, wp=float(X.wp.iloc[0]), ot_note=ot_note)
 
 
 def show_fourth(f):

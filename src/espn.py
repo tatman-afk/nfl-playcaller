@@ -88,7 +88,7 @@ def _situation(s, poss_id, t, qtr, clock):
     if yl is None:
         return None
     togo = int(s.get("distance") or 10)
-    return dict(down=int(s["down"]), togo=max(1, min(togo, yl)), yardline_100=yl, qtr=min(int(qtr or 1), 4),
+    return dict(down=int(s["down"]), togo=max(1, min(togo, yl)), yardline_100=yl, qtr=min(int(qtr or 1), 5),
                 clock=clock or "15:00", offense=off["abbr"], defense=deff["abbr"],
                 score_diff=off["score"] - deff["score"], scores={off["abbr"]: off["score"], deff["abbr"]: deff["score"]},
                 text=s.get("downDistanceText") or s.get("shortDownDistanceText") or "")
