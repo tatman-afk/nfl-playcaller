@@ -40,7 +40,8 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
         rank_by = "win" if kw.get("qtr", 1) >= LATE_QTR else "points"
     row = pd.DataFrame([situation_row(down, togo, yardline, **kw)])
     wp_now = float(row.wp.iloc[0])
-    tend = M["tendency"].predict_proba(prep(row, FEATURES, M["cats"]))[0]
+    tend = team_habits("plays", kw.get("offense"), M["tendency"].predict_proba(prep(row, FEATURES, M["cats"]))[0],
+                       down, togo, yardline)
     counts = history(down, togo, yardline)
     rows = []
     for i, c in enumerate(CONCEPTS):
@@ -117,6 +118,17 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
 
 BOX = pickle.load(open("box_model.pkl", "rb"))
 ROUTES = pickle.load(open("routes_models.pkl", "rb"))   # src/train_routes.py
+TEAM = pickle.load(open("team_models.pkl", "rb"))       # src/train_team.py
+
+
+def team_habits(kind, offense, P, down=None, togo=None, yardline=None):
+    """League probabilities -> this offense's (its coach's habits, src/team_tendency.py)."""
+    import team_tendency as tt
+    unit = TEAM["unit"].get(offense) if offense else None
+    if unit is None:
+        return P
+    b = (tt.fourth_bucket([togo], [yardline]) if kind == "fourth" else tt.bucket([down], [togo], [yardline]))
+    return tt.apply(TEAM[kind], [unit], b, np.clip(np.atleast_2d(P), 1e-4, None))[0]
 
 
 def route_sheet(down, togo, yardline, concept="Dropback pass", rank_by="auto", row=None, **kw):
@@ -129,7 +141,9 @@ def route_sheet(down, togo, yardline, concept="Dropback pass", rank_by="auto", r
     if row is None:
         row = pd.DataFrame([situation_row(down, togo, yardline, **kw)])
     c = ROUTES["cats"]
-    share = ROUTES["tendency"].predict_proba(prep(row.assign(concept=concept), FEATURES + ["concept"], c))[0]
+    share = team_habits("routes", kw.get("offense"),
+                        ROUTES["tendency"].predict_proba(prep(row.assign(concept=concept), FEATURES + ["concept"], c))[0],
+                        down, togo, yardline)
     X = pd.concat([row.assign(concept=concept, route=r) for r in ROUTE_LIST], ignore_index=True)
     Xp = prep(X, FEATURES + ["concept", "route"], c)
     d = pd.DataFrame(dict(route=ROUTE_LIST, epa=ROUTES["value"].predict(Xp), win=ROUTES["value_wp"].predict(Xp), share=share))
@@ -240,7 +254,7 @@ def fourth_down(down, togo, yardline, rank_by="auto", **kw):
     epa = option_values(FOURTH, X, "epa").iloc[0]
     win = option_values(FOURTH, X, "wp").iloc[0]
     score = win if rank_by == "win" else epa
-    tend = FOURTH["decision"].predict_proba(X[SITU])[0]
+    tend = team_habits("fourth", kw.get("offense"), FOURTH["decision"].predict_proba(X[SITU])[0], togo=togo, yardline=yardline)
     opts = []
     for i, o in enumerate(OPTIONS):
         if pd.isna(score[o]):
@@ -261,7 +275,7 @@ def fourth_down(down, togo, yardline, rank_by="auto", **kw):
     close = margin is not None and margin < (1.0 if rank_by == "win" else 0.1)
     return dict(options=opts, best=best["option"], margin=margin, close=close,
                 go_convert=float(epa["go_convert"]), fg_make=float(epa["fg_make"]), fg_distance=int(yardline + 18),
-                fg_in_range=yardline + 18 <= MAX_FG, rank_by=rank_by, wp=float(X.wp.iloc[0]), ot_note=ot_note)
+                fg_in_range=yardline + 18 <= MAX_FG, rank_by=rank_by, wp=float(X.wp.iloc[0]), ot_note=ot_note, offense=kw.get("offense"))
 
 
 def show_fourth(f):

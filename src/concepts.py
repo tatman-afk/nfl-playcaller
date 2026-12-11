@@ -36,7 +36,7 @@ def label(df: pd.DataFrame) -> pd.Series:
 
 def main():
     df = build()
-    df = df[(df.season >= 2022) & (df.season <= __import__("features").MODEL_LAST_SEASON)]
+    df = df[df.season >= 2022]
     ftn = pd.read_parquet("data/ftn.parquet").rename(
         columns={"nflverse_game_id": "game_id", "nflverse_play_id": "play_id"})
     ftn_cols = ["is_play_action", "is_screen_pass", "is_rpo", "is_trick_play", "is_qb_sneak",
@@ -52,6 +52,10 @@ def main():
         __import__("features").FEATURES + ["concept", "motion", "pass_depth", "epa", "wpa", "success", "drew_flag",
                                            "is_pass", "season", "week", "game_id", "play_id",
                                            "posteam", "defteam", "official_name", "desc"])]
+    # Every season incl. this one (for team tendencies); the models train on seasons with full
+    # "who was on the field" data only.
+    df[keep].to_parquet("data/plays_concepts_all.parquet")
+    df = df[df.season <= __import__("features").MODEL_LAST_SEASON]
     df[keep].to_parquet("data/plays_concepts.parquet")
     print(f"{len(df):,} plays (2022-2025)\n")
     s = df.groupby("concept").agg(plays=("epa", "size"), avg_epa=("epa", "mean"),

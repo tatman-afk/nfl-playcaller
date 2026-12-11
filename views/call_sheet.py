@@ -9,7 +9,7 @@ from playbook import no_kill_reason, run_kill_text
 from recommend import RATINGS as RATINGS_NOW
 from recommend import DATA_INFO, default_lineup, roster
 from ui import (hero, details, C, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
-                ranked_chart, referees, run_pass_for, routes_for, routes_html, scorebug_html, scout_for, scout_html, sheet_for, stat, styled,
+                ranked_chart, referees, run_pass_for, coach_label, routes_for, routes_html, scorebug_html, scout_for, scout_html, sheet_for, stat, styled,
                 teams)
 
 # ---- Sidebar: the situation ------------------------------------------------------------
@@ -39,6 +39,9 @@ with st.sidebar:
     st.markdown("### Matchup")
     team_opts = ["League average"] + teams()
     offense = st.selectbox("Your offense", team_opts)
+    if offense != "League average":
+        st.caption(f"Uses {offense}'s play-calling habits under {coach_label(offense).split('(')[-1].rstrip(')')}, "
+                   "weighted to this season's games.")
     defense = st.selectbox("Opponent defense", team_opts)
     referee = st.selectbox("Referee crew", ["Average crew"] + referees(),
                            help="Crews differ in how often they call holding and roughing the passer. "
@@ -130,7 +133,7 @@ with tab_call:
     with right:
         st.html('<div class="pc-section" style="margin-top:0">The call mix</div>'
                 '<div class="pc-section-sub">Bars: how often the model would call each play here. Dark ticks: how '
-                'often NFL coaches do. It starts from the coaches\' mix and leans toward what works; the top call is '
+                'often this offense calls it (league average if no team is picked). It starts from that mix and leans toward what works; the top call is '
                 'drawn from this mix so the defense can\'t key on it. Gray plays are rare here. Hover for details.</div>')
         st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
         st.html(scout_html(scout_for(**kw)))
@@ -308,6 +311,13 @@ on the field, and the referee crew's history. Nothing from the future leaks in.
 Coaches' mix for this spot, tilted toward plays the outcome model rates higher. The tilt strength is set
 by off-policy evaluation on real 2024 results and checked on 2025 ([src/tune_mix.py](src/tune_mix.py)).
 The top call is drawn from that mix, the same way a coordinator mixes calls to stay unpredictable.
+
+#### Team and coach habits
+- Pick an offense and the baseline becomes that team's own habits under its head coach: how often it
+  calls each play, which routes it targets, how often it goes for it on 4th down. This season's games
+  count most, and a team with few plays in a spot stays near the league average.
+- Tested on later 2025 games: predicting the call improved (log loss 1.306 → 1.286), and the call mix
+  still beat what each offense actually called (+0.016 pts/play).
 
 #### Routes for the pass
 - For a pass, the route card shows how often to target each route here (bars) vs how often QBs do

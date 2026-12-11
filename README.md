@@ -12,12 +12,13 @@ every model is tested on a season it never saw.
 ## What I'd want an analyst to know
 | Question | Answer (tested on 2025, never seen in training) |
 |---|---|
-| Does following the model help? | The recommended call mix beats what coaches called by **+0.016 EPA/play** (95% CI +0.012 to +0.020, off-policy self-normalized IPS) and **+0.015** doubly robust (+0.011 to +0.019). Game-level bootstrap over 272 games. |
+| Does following the model help? | The recommended call mix beats what each offense actually called by **+0.016 EPA/play** (95% CI +0.012 to +0.020, off-policy self-normalized IPS, measured against that team's own habits) and **+0.015** doubly robust (+0.011 to +0.019). Game-level bootstrap over 272 games. |
 | Is it just "always pass"? | No. Ranking by predicted value alone said "pass" on 98% of snaps, and its estimated gains rested on 0.7% of the data. The mix runs 33% / 26% / 13% on 1st / 2nd / 3rd down (coaches: 45% / 32% / 16%). |
 | 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
-| Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.17** (95% CI 0.97 to 1.37), and the model's edge over an average call has slope 1.14 (0.87 to 1.41). Slightly above 1 means the values are a bit too cautious, not overconfident. One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
+| Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.17** (95% CI 0.97 to 1.37), and the model's edge over an average call has slope 1.15 (0.88 to 1.42). Slightly above 1 means the values are a bit too cautious, not overconfident. One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
+| Does it know each team? | Yes: each offense's own play-calling, route and 4th-down habits, keyed by head coach, with this season's games weighted most. Predicting which play gets called, held-out 2025 weeks 10+: log loss 1.306 → 1.286. Team strength, players and the defense's habits were already in. |
 | Routes? | For a pass, which route to feature as the target: when the model rated a route above an average target here, it did better by about that much (slope **1.09**, 95% CI 0.90 to 1.30). The route mix gains **+0.018 EPA per targeted pass** (+0.015 to +0.022). Only the targeted route is charted, so this isn't a full concept. |
-| Late game? | Ranking by win probability: +0.05% win chance per play (95% CI −0.004 to +0.099; doubly robust −0.03 to +0.09). Both intervals reach zero, so this one is suggestive, not proven. |
+| Late game? | Ranking by win probability: +0.05% win chance per play (95% CI −0.004 to +0.095; doubly robust −0.02 to +0.09). Both intervals reach zero, so this one is suggestive, not proven. |
 | Late-game clock? | Kneels when the clock can be run out (coaches knelt 81% of the time the rule fires), kicks or throws to the end zone on the last play (85% / 92% agreement) and always runs when protecting a lead in the last 5:00, which beat passing in win chance on every down in 2016–25. |
 | Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
 | Referees? | Holding and roughing rates are stable by crew; pass interference isn't. Even a flag-happy crew moves a pass play's flag chance only from about 3.3% to 3.7%. |
@@ -34,6 +35,9 @@ far off-policy evaluation can vouch for it, for that reason. ESPN's feed is free
 | Box looks and call + kill | [train_box.py](src/train_box.py) | pass-vs-run edge by box, 2024–25 |
 | 4th down | [train_fourth.py](src/train_fourth.py) | calibration of conversion and FG make rates |
 | Defense scouting | [train_coverage.py](src/train_coverage.py) | log loss vs league-only, 2025 |
+| Routes for the pass | [train_routes.py](src/train_routes.py) | route-value slope and off-policy route mix, 2025 |
+| Team and coach habits | [train_team.py](src/train_team.py) | log loss vs league-only, later 2025 weeks and next season |
+| Recency weighting | [tune_recency.py](src/tune_recency.py) | half-lives compared on held-out 2025 |
 | Live feed and replays | [espn.py](src/espn.py) | replay snaps checked against nflverse (118 of 129 exact; the rest are penalties or rows nflverse lacks) |
 | Dashboard | [app.py](app.py), [views/](views) | Streamlit |
 
@@ -120,6 +124,38 @@ coverages are harder to pass against in general, but the call-specific differenc
 same edge vs. one-high or two-high safeties. So scouting is shown next to the call, not baked into it.
 Route hints (routes thrown to that beat a coverage in both periods) are labeled as weaker evidence,
 because the QB picks the target after reading the coverage.
+
+## Team and coach habits ([src/team_tendency.py](src/team_tendency.py), [src/train_team.py](src/train_team.py))
+
+The league models already know each team's strength, its players on the field, its personnel and the
+defense's habits, but not **who is calling plays**. So each offense gets its own habits on top: how
+often it calls each play type, which routes it targets and how often it goes for it on 4th down, in
+situation buckets (1st down, 2nd & long/short, 3rd/4th & short/long, goal to go; field position and
+distance for 4th down).
+
+    ratio = (called + K · share) / (expected + K · share)
+
+*called* is how often the offense actually made that call in the bucket, *expected* is how often the
+league model expected it to on those same plays, and K plays of "no adjustment" keep a team with few
+plays near the league. Newer games count more. Habits are keyed by **head coach + team**, so they
+follow a coach to a new team and reset when a team changes coaches. nflverse has head coaches, not
+offensive coordinators, so a coordinator change under the same head coach isn't caught.
+
+Tested on games the habits never saw (log loss, lower is better). K and half-life were picked on the
+in-season test, because that's how the app uses them: live, with this season's games so far.
+
+| Habit | Settings | Same season (2025 wk 10+) | Next season (2025) |
+|---|---|---|---|
+| Play-type calls | K=50, half-life 0.5 season | 1.306 → 1.286 | 1.309 → 1.304 |
+| Route targets | K=100, half-life 1 season | 1.918 → 1.906 | 1.910 → 1.902 |
+| 4th-down choices | K=25, half-life 2 seasons | 0.246 → 0.238 | 0.249 → 0.245 |
+
+Keying by team, by coach, or by both made almost no difference on these tests. The differences are
+real: on 1st & 10, Kansas City and Philadelphia call an RPO 22–24% of the time, the Rams 3%.
+
+The call mix now starts from **this offense's** habits instead of the league's, and the off-policy test
+compares against what each offense actually called. The gain held (+0.016 EPA/play, the same as
+against the league baseline), and the tuned lean didn't change.
 
 ## Routes for the pass ([src/train_routes.py](src/train_routes.py))
 
@@ -322,7 +358,8 @@ the training years:
 
 The models themselves are still trained and tested on 2016–2025. nflverse hasn't published 2026
 "who was on the field" data yet (personnel, box count, players per snap), and the models need it.
-To refresh everything, run `src/download.py`, `src/features.py` and `src/make_app_data.py`.
+To refresh everything, run `src/download.py`, `src/features.py`, `src/concepts.py`, `src/train_team.py`
+(team habits from this season's games) and `src/make_app_data.py`.
 
 ## Dashboard
 A Streamlit app ([app.py](app.py)) with two pages picked at the top. It works on phones too.
@@ -426,6 +463,7 @@ PYTHONPATH=src .venv/bin/python src/train_box.py       # box looks (kill calls)
 PYTHONPATH=src .venv/bin/python src/train_fourth.py    # 4th down
 PYTHONPATH=src .venv/bin/python src/tune_mix.py         # call mix (off-policy evaluation)
 PYTHONPATH=src .venv/bin/python src/train_routes.py     # routes for the pass
+PYTHONPATH=src .venv/bin/python src/train_team.py       # team / coach habits (run before tune_mix)
 PYTHONPATH=src .venv/bin/python src/train_coverage.py    # defense scouting
 PYTHONPATH=src .venv/bin/python src/tune_recency.py     # does weighting newer seasons help? (~30 min)
 PYTHONPATH=src .venv/bin/python src/uncertainty.py      # confidence intervals + calibration

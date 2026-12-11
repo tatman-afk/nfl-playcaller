@@ -54,12 +54,36 @@ def evaluate(P, Q, a, r, beta):
                 top_call_run=float(np.isin(T.argmax(1), RUN_IDX).mean()))
 
 
-def season(df, M, yr, key, late=False):
+_TEAM = {}
+
+
+def team_probs(df, M, yr):
+    """Each play's call probabilities adjusted for that offense's habits (src/team_tendency.py),
+    each week using only earlier games. Keyed by (game_id, play_id)."""
+    if yr not in _TEAM:
+        import team_tendency as tt
+        K, hl = pickle.load(open("team_models.pkl", "rb"))["plays_params"]
+        d = tt.add_keys(df[df.concept.isin(CONCEPTS) & (df.season <= yr)]).reset_index(drop=True)
+        P = np.clip(M["tendency"].predict_proba(prep(d, FEATURES, M["cats"])), 1e-4, None)
+        P /= P.sum(1, keepdims=True)
+        Q = tt.rolling(d.unit.values, tt.bucket(d.down, d.ydstogo, d.yardline_100), d.concept.map(CONCEPTS.index).values,
+                       P, (d.season + d.week / 20).values, (d.season == yr).values, hl, K)
+        m = (d.season == yr).values
+        _TEAM[yr] = dict(zip(zip(d.game_id[m], d.play_id[m]), Q[m]))
+    return _TEAM[yr]
+
+
+def season(df, M, yr, key, late=False, team=True):
+    """team=True: the baseline is what THIS offense calls here (league model x its habits)."""
     te = df[(df.season == yr) & df.concept.isin(CONCEPTS)]
     te = te[te.qtr >= LATE_QTR] if late else te[te.qtr < LATE_QTR]
     te = te.dropna(subset=["epa", "wpa"]).reset_index(drop=True)
-    P = np.clip(M["tendency"].predict_proba(prep(te, FEATURES, M["cats"])), 1e-4, None)
-    P /= P.sum(1, keepdims=True)
+    if team:
+        tp = team_probs(df, M, yr)
+        P = np.array([tp[k] for k in zip(te.game_id, te.play_id)])
+    else:
+        P = np.clip(M["tendency"].predict_proba(prep(te, FEATURES, M["cats"])), 1e-4, None)
+        P /= P.sum(1, keepdims=True)
     pr = predict_all(M, te, key)
     Q = np.column_stack([np.maximum(pr[(c, 0)], pr[(c, 1)]) for c in CONCEPTS])
     a = te.concept.map({c: i for i, c in enumerate(CONCEPTS)}).values
@@ -86,7 +110,10 @@ def main():
         by_down = {int(d): {"coaches_run": float(np.isin(a[te.down.values == d], RUN_IDX).mean()),
                             "model_run": float(T[te.down.values == d][:, RUN_IDX].sum(1).mean())}
                    for d in (1, 2, 3)}
-        report[name] = dict(beta=beta, plays_2025=int(len(a)), chosen_2025=chosen,
+        lg = season(df, M, 2025, key, late, team=False)[:4]
+        league = dict(beta=pick([evaluate(*season(df, M, 2024, key, late, team=False)[:4], b) for b in GRID]))
+        league["check_2025"] = evaluate(*lg, league["beta"])
+        report[name] = dict(beta=beta, plays_2025=int(len(a)), chosen_2025=chosen, league_baseline=league,
                             old_top_call_2025=next(x for x in test if x["beta"] == GRID[-1]),
                             coaches_run_share_2025=float(np.isin(a, RUN_IDX).mean()),
                             run_share_by_down_2025=by_down,

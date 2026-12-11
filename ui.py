@@ -300,6 +300,14 @@ def routes_for(concept, **kw):
     return route_sheet(concept=concept, **kw)
 
 
+def coach_label(offense):
+    """Whose habits the baseline is: 'KC (Andy Reid)', or 'coaches' (league) with no team picked."""
+    from playbook import TEAM
+    if offense and offense in TEAM["coach"]:
+        return f"{offense} ({TEAM['coach'][offense]})"
+    return "coaches"
+
+
 def routes_html(rs, concept, by_win=False):
     """Route card: the route mix for this pass (bars) vs how often coaches target each route
     (ticks), and which to lean toward or away from."""
@@ -323,7 +331,7 @@ def routes_html(rs, concept, by_win=False):
             f'<div class="pc-sub" style="margin-top:4px">{head}.</div>'
             f'<div class="pc-rts">{"".join(rows)}</div>'
             f'<div class="pc-sub" style="margin-top:12px;font-size:12px">Bars: how often to target each route here. Dark ticks: how '
-            f'often NFL QBs do. Right: what a target on it is worth vs an average target. Built from the route '
+            f'often this offense\'s QBs do (league if no team is picked). Right: what a target on it is worth vs an average target. Built from the route '
             f'the QB threw to (the only route charted), so it says what to feature, not the full concept.</div></div>')
 
 
@@ -441,7 +449,8 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
                 f'<div class="pc-stats two">{stats}</div></div>')
     depth = f' <span class="depth">look {e(top.throw)}</span>' if isinstance(top.get("throw"), str) else ""
     routes = top.get("routes") if isinstance(top.get("routes"), str) else ""
-    sub = [f"Call it {top.mix:.0%} of the time here (coaches: {top.called_here:.0%})",
+    who = coach_label(kw.get("offense"))
+    sub = [f"Call it {top.mix:.0%} of the time here ({who}: {top.called_here:.0%})",
            f"worth {fmt(top.score)} per play" + (" (late game, so judged by win chance)" if by_win else "")]
     if kw.get("referee"):
         avg = sheet_for(**{**kw, "referee": None}).set_index("play").flag
@@ -450,7 +459,7 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
         sub.append(f"draws a defensive flag {top.flag:.1%} of the time")
     notes = []
     if plan:
-        sub[0] = f"{plan['title']} (coaches call {top.play} {top.called_here:.0%} of the time here)"
+        sub[0] = f"{plan['title']} ({who} call{'s' if kw.get('offense') else ''} {top.play} {top.called_here:.0%} of the time here)"
         notes.append(plan["reason"])
     if routes and not (plan and plan["mode"] in ("hail", "kneel", "kick_now")):
         notes.append(f"Routes: lean toward {routes}" + (f", away from {top.routes_away}" if top.get("routes_away") else "") + ".")
@@ -465,7 +474,7 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
     pv, ps = val(passes)
     run, crun = sheet.attrs["run_share"], sheet.attrs["coaches_run_share"]
     stats = (stat("Top run, share of calls", rv, rs) + stat("Top pass, share of calls", pv, ps)
-             + stat("Run / pass mix", f"{run:.0%} / {1 - run:.0%}", f"coaches: {crun:.0%} / {1 - crun:.0%}")
+             + stat("Run / pass mix", f"{run:.0%} / {1 - run:.0%}", f"{who}: {crun:.0%} / {1 - crun:.0%}")
              + stat("Win chance now", f"{sheet.attrs['wp']:.1%}", "before the snap"))
     return (f'<div class="pc-card pc-black pc-anim"><div class="pc-eyebrow"><span class="dot"></span>{e(eyebrow)}</div>'
             f'<div class="pc-call">{e(top.play)}{depth}</div>'
@@ -500,7 +509,7 @@ def fourth_html(f4):
         cls = "pc-opt best" if opt == f4["best"] else "pc-opt"
         tag = "<span>Recommended</span>" if opt == f4["best"] else ""
         cards.append(f'<div class="{cls}"><div class="n">{OPTION_NAMES[opt]}{tag}</div><div class="v">{v}</div>'
-                     f'<div class="d">{detail} · teams choose it {o["teams"]:.0%}</div></div>')
+                     f'<div class="d">{detail} · {e(f4.get("offense") or "teams")} choose{"s" if f4.get("offense") else ""} it {o["teams"]:.0%}</div></div>')
     close = ' <span class="pc-tag">Close call</span>' if f4["close"] else ""
     basis = ("Compared by win probability, shown against the best option." if win else
              "Compared by expected points added.")
