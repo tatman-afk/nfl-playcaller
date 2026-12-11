@@ -223,6 +223,43 @@ teams call it when they expect it to work). The tilt is the strongest the real r
 at least {rm['min_ess']:.0%} effective sample size.
 """)
 
+    ru = json.load(open("report_uncertainty.json"))
+    gp, gw, cal = ru["mix_gain_points"], ru["mix_gain_win"], ru["calibration_points"]
+    ci = lambda x, f="+.3f": f"95%: {x['ci95'][0]:{f}} to {x['ci95'][1]:{f}}"
+    st.html('<div class="pc-section">How sure are these numbers?</div>'
+            f'<div class="pc-section-sub">Intervals from resampling whole 2025 games {ru["bootstrap_draws"]:,} times '
+            f'({gp["snips"]["games"]} games), since plays in one game aren\'t independent.</div>'
+            '<div class="pc-stats" style="border-top:0;padding-top:0;margin-top:8px">'
+            + stat("Mix vs. coaches", f"{gp['snips']['estimate']:+.3f}", ci(gp["snips"]))
+            + stat("Doubly robust", f"{gp['doubly_robust']['estimate']:+.3f}", ci(gp["doubly_robust"]))
+            + stat("Late game", f"{gw['snips']['estimate']:+.2f}%", ci(gw["snips"], "+.2f"))
+            + stat("Play values: slope", f"{cal['value_slope']['estimate']:.2f}", ci(cal["value_slope"], ".2f"))
+            + "</div>")
+    dec = pd.DataFrame(cal["deciles"])
+    lo, hi = float(dec[["predicted", "actual"]].min().min()) - .02, float(dec[["predicted", "actual"]].max().max()) + .02
+    c1, c2 = st.columns([3, 2], gap="large")
+    with c1:
+        line = alt.Chart(pd.DataFrame({"x": [lo, hi], "y": [lo, hi]})).mark_line(
+            color=C["faint"], strokeDash=[4, 4], strokeWidth=1).encode(x="x:Q", y="y:Q")
+        pts = alt.Chart(dec).mark_circle(size=90, color=C["blue"], opacity=1).encode(
+            x=alt.X("predicted:Q", title="Predicted EPA of the call made", scale=alt.Scale(domain=[lo, hi])),
+            y=alt.Y("actual:Q", title="Actual EPA", scale=alt.Scale(domain=[lo, hi])),
+            tooltip=[alt.Tooltip("predicted:Q", format="+.3f", title="Predicted"),
+                     alt.Tooltip("actual:Q", format="+.3f", title="Actual"), alt.Tooltip("plays:Q", title="Plays")])
+        st.altair_chart(styled(line + pts, 260), width="stretch", theme=None)
+    c2.markdown(f"""
+**The gain is real for points:** every resample of 2025 games came out above zero. Late in games the
+reweighted estimate is above zero too, but the doubly robust one's interval just reaches zero, so that
+one is suggestive, not proven.
+
+**Play values are calibrated:** 2025 plays split into ten equal groups by predicted value land on the
+dotted line. A slope of {cal['value_slope']['estimate']:.2f} means a 0.1 predicted difference shows up
+as about 0.1 in real results. The model's edge over an average call has slope
+{cal['edge_slope']['estimate']:.2f} ({ci(cal['edge_slope'], '.2f')}).
+
+These intervals cover which 2025 games happened, not refitting the models.
+""")
+
     rcv = json.load(open("report_coverage.json"))
     cl, bl = rcv["coverage"], rcv["blitz"]
     st.html('<div class="pc-section">Scouting the defense: what held up on 2025</div>')

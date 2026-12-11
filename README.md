@@ -1,50 +1,39 @@
 # NFL Play-Caller
 
-A model that recommends **run or pass** for any game situation, trained on 328,000 real NFL
-plays (2016–2025 regular seasons) and tested on seasons it never saw.
+**Calls the next play for any NFL situation, live, before every snap.** It picks among eight play
+types, decides go / punt / kick on 4th down, pairs each call with an audible against the likely box,
+and scouts the defense. It's trained on nflverse play-by-play, charting and participation data, and
+every model is tested on a season it never saw.
 
-## How it works
-1. **Data** ([src/download.py](src/download.py)): play-by-play, on-field personnel, and officiating
-   crews from [nflverse](https://github.com/nflverse).
-2. **Features** ([src/features.py](src/features.py)): only what a coach knows *before the snap*:
-   down, distance, field position, score, clock, win probability, timeouts, personnel, defenders in
-   the box, home/away, weather, the betting spread, each team's recent run/pass efficiency (previous
-   10 games only), and the head referee's recent flags-per-game (previous 16 games only).
-3. **Models** ([src/train.py](src/train.py)): one LightGBM model learns what runs produce in each
-   situation, another learns what passes produce. A third learns how often teams actually pass
-   there. Results are measured in EPA (expected points added).
-4. **Recommendation** ([src/recommend.py](src/recommend.py)): run the same situation through both
-   models and compare, with a note on how much history backs up the answer.
+**Live app:** *link coming once deployed* · Built with Python, LightGBM, Streamlit and ESPN's public game feed.
 
-## Testing it honestly
-*(Numbers below are from the current model, which includes players, crews and penalty plays.)*
-- **Split by time:** trained on 2016–2022, tuned on 2023, tested on 2024–2025.
-- **Beats a baseline:** lower prediction error than "always guess the average" for both runs and passes.
-- **Backtest:** in 2024–25 situations where both calls were realistic (teams pass 15–85% of the time):
+![Live page during MIN @ NE: the scorebug, the call mix, the best play and a scouting card](assets/shot_live.png)
 
-| | EPA / play |
+## What I'd want an analyst to know
+| Question | Answer (tested on 2025, never seen in training) |
 |---|---|
-| When the coach's call matched the model | **+0.080** |
-| When it didn't | −0.042 |
-| Every pass (the "just always pass" baseline) | +0.071 |
-| Every run | −0.030 |
+| Does following the model help? | The recommended call mix beats what coaches called by **+0.017 EPA/play** (95% CI +0.012 to +0.021, off-policy self-normalized IPS) and **+0.015** doubly robust (+0.011 to +0.019). Game-level bootstrap over 272 games. |
+| Is it just "always pass"? | No. Ranking by predicted value alone said "pass" on 98% of snaps, and its estimated gains rested on 0.7% of the data. The mix runs 32% / 25% / 13% on 1st / 2nd / 3rd down (coaches: 45% / 32% / 16%). |
+| 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
+| Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.01** (95% CI 0.83 to 1.18), and the model's edge over an average call has slope 0.99 (0.73 to 1.23). One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
+| Late game? | Ranking by win probability: +0.05% win chance per play (95% CI +0.01 to +0.09). The doubly robust estimate's interval (−0.002 to +0.086) just reaches zero, so this one is suggestive. |
+| Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
+| Referees? | Holding and roughing rates are stable by crew; pass interference isn't. Even a flag-happy crew moves a pass play's flag chance only from about 3.3% to 3.7%. |
 
-- **Does a stronger lean mean a better result?** Yes. Where the model strongly preferred running,
-  runs really did beat passes (+0.019 vs −0.020). Where it strongly preferred passing, passes won by
-  a wide margin (+0.118 vs −0.059).
+**Things I'd flag myself:** the intervals cover which 2025 games happened, not refitting the models ([src/uncertainty.py](src/uncertainty.py)). Also, the data only contains the calls coaches chose, so plays called when
+they're expected to work look better than they are (selection bias). The call mix is limited to how
+far off-policy evaluation can vouch for it, for that reason. ESPN's feed is free but unofficial.
 
-## Findings
-- The model calls **pass 88%** of the time in realistic situations, versus coaches' **50%**. This
-  matches a long-running analytics finding that teams run too much on early downs.
-- It still knows when to run: 3rd/4th-and-short and goal-line plays are strong run calls.
-
-## Limitations (what I'd improve next)
-- **Selection bias:** the model only learns from calls coaches chose. Teams that pass in "run
-  situations" may do it because they spotted something. Team strength features help but don't remove it.
-- **EPA ignores the clock** in this run-vs-pass model. *Addressed in the call sheet below, which
-  ranks by win probability late in games.*
-- **Run vs pass only.** *Addressed: the call sheet below ranks eight play types.*
-- **Referee effect is small.** The ref feature is in the model but adds little, which is a finding in itself.
+## How it's organized
+| Piece | Code | Tested how |
+|---|---|---|
+| Play type values (EPA, and win probability late) | [train_concepts.py](src/train_concepts.py) | 2025 backtest by model view of the call |
+| Call mix | [tune_mix.py](src/tune_mix.py) | β tuned on 2024, off-policy evaluation on 2025 |
+| Box looks and call + kill | [train_box.py](src/train_box.py) | pass-vs-run edge by box, 2024–25 |
+| 4th down | [train_fourth.py](src/train_fourth.py) | calibration of conversion and FG make rates |
+| Defense scouting | [train_coverage.py](src/train_coverage.py) | log loss vs league-only, 2025 |
+| Live feed and replays | [espn.py](src/espn.py) | replay snaps checked against nflverse (118 of 129 exact; the rest are penalties or rows nflverse lacks) |
+| Dashboard | [app.py](app.py), [views/](views) | Streamlit |
 
 ## Play-type call sheet (2022–2025)
 Beyond run vs pass, [src/playbook.py](src/playbook.py) ranks **eight play types** for a situation,
@@ -267,7 +256,7 @@ The models themselves are still trained and tested on 2016–2025. nflverse hasn
 To refresh everything, run `src/download.py`, `src/features.py` and `src/make_app_data.py`.
 
 ## Dashboard
-A Streamlit app ([app.py](app.py)) with a dark, broadcast-style look and two pages picked at the top:
+A Streamlit app ([app.py](app.py)) with two pages picked at the top. It works on phones too.
 
 **Test** ([views/call_sheet.py](views/call_sheet.py)): set any situation in the sidebar. You get a
 TV-style scorebug and field strip, the 4th-down decision (on 4th down), the top call with its supporting
@@ -304,6 +293,53 @@ ball spot, a **Yard line** box appears above the call so you can set it each pla
 .venv/bin/streamlit run app.py
 ```
 
+## Appendix: the first model (run vs pass)
+The project started as a run-or-pass model trained on 328,000 plays (2016–2025). It's still used for
+the box-look kills and the league pass rate.
+
+### How it works
+1. **Data** ([src/download.py](src/download.py)): play-by-play, on-field personnel, and officiating
+   crews from [nflverse](https://github.com/nflverse).
+2. **Features** ([src/features.py](src/features.py)): only what a coach knows *before the snap*:
+   down, distance, field position, score, clock, win probability, timeouts, personnel, defenders in
+   the box, home/away, weather, the betting spread, each team's recent run/pass efficiency (previous
+   10 games only), and the head referee's recent flags-per-game (previous 16 games only).
+3. **Models** ([src/train.py](src/train.py)): one LightGBM model learns what runs produce in each
+   situation, another learns what passes produce. A third learns how often teams actually pass
+   there. Results are measured in EPA (expected points added).
+4. **Recommendation** ([src/recommend.py](src/recommend.py)): run the same situation through both
+   models and compare, with a note on how much history backs up the answer.
+
+### Testing it honestly
+*(Numbers below are from the current model, which includes players, crews and penalty plays.)*
+- **Split by time:** trained on 2016–2022, tuned on 2023, tested on 2024–2025.
+- **Beats a baseline:** lower prediction error than "always guess the average" for both runs and passes.
+- **Backtest:** in 2024–25 situations where both calls were realistic (teams pass 15–85% of the time):
+
+| | EPA / play |
+|---|---|
+| When the coach's call matched the model | **+0.080** |
+| When it didn't | −0.042 |
+| Every pass (the "just always pass" baseline) | +0.071 |
+| Every run | −0.030 |
+
+- **Does a stronger lean mean a better result?** Yes. Where the model strongly preferred running,
+  runs really did beat passes (+0.019 vs −0.020). Where it strongly preferred passing, passes won by
+  a wide margin (+0.118 vs −0.059).
+
+### Findings
+- This first model called **pass 88%** of the time in realistic situations, versus coaches' **50%**. That
+  pointed at the selection-bias problem the call mix (above) was built to handle.
+- It still knows when to run: 3rd/4th-and-short and goal-line plays are strong run calls.
+
+### Limitations it led to
+- **Selection bias:** the model only learns from calls coaches chose. Teams that pass in "run
+  situations" may do it because they spotted something. Team strength features help but don't remove it.
+- **EPA ignores the clock** in this run-vs-pass model. *Addressed in the call sheet below, which
+  ranks by win probability late in games.*
+- **Run vs pass only.** *Addressed: the call sheet below ranks eight play types.*
+- **Referee effect is small.** The ref feature is in the model but adds little, which is a finding in itself.
+
 ## Run it
 ```bash
 python3 -m venv .venv && .venv/bin/pip install nflreadpy pandas pyarrow lightgbm scikit-learn
@@ -319,6 +355,9 @@ PYTHONPATH=src .venv/bin/python src/concepts.py
 PYTHONPATH=src .venv/bin/python src/train_concepts.py
 PYTHONPATH=src .venv/bin/python src/train_box.py       # box looks (kill calls)
 PYTHONPATH=src .venv/bin/python src/train_fourth.py    # 4th down
+PYTHONPATH=src .venv/bin/python src/tune_mix.py         # call mix (off-policy evaluation)
+PYTHONPATH=src .venv/bin/python src/train_coverage.py    # defense scouting
+PYTHONPATH=src .venv/bin/python src/uncertainty.py      # confidence intervals + calibration
 PYTHONPATH=src .venv/bin/python src/make_app_data.py   # slim data the dashboard reads
 PYTHONPATH=src .venv/bin/python src/playbook.py --down 3 --togo 10 --yardline 55
 ```
