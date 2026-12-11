@@ -5,11 +5,10 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from features import CREW_FLAGS
 from playbook import no_kill_reason, run_kill_text
 from recommend import RATINGS as RATINGS_NOW
-from recommend import DATA_INFO, PLAYS, default_lineup, roster
-from ui import (hero, C, chart_frame, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
+from recommend import DATA_INFO, default_lineup, roster
+from ui import (hero, details, C, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
                 ranked_chart, referees, run_pass_for, scorebug_html, scout_for, scout_html, sheet_for, stat, styled,
                 teams)
 
@@ -135,48 +134,7 @@ with tab_call:
         st.html(scout_html(scout_for(**kw)))
         st.html('<div style="height:8px"></div>')
 
-        with st.expander("Table view"):
-            tbl = chart_frame(sheet)[["play", "epa", "win", "flag_pct", "called", "similar", "motion_txt", "throw"]]
-            st.dataframe(tbl, hide_index=True, width="stretch", column_config={
-                "play": "Play type",
-                "epa": st.column_config.NumberColumn("Expected points", format="%+.2f"),
-                "win": st.column_config.NumberColumn("Win chance (pts)", format="%+.2f"),
-                "flag_pct": st.column_config.NumberColumn("Draws a flag", format="%.1f%%"),
-                "called": st.column_config.NumberColumn("Teams call it", format="%.0f%%"),
-                "similar": st.column_config.NumberColumn("Similar plays", format="%d"),
-                "motion_txt": "Motion", "throw": "Throw"})
-
-        with st.expander("Referee crew tendencies"):
-            crew_cols = list(CREW_FLAGS)
-            league = PLAYS[crew_cols].mean()
-            if kw["referee"]:
-                r = PLAYS[PLAYS.official_name == kw["referee"]].sort_values(["season", "week"])[crew_cols].dropna()
-                crew = r.iloc[-1] if len(r) else league
-                st.caption(f"{kw['referee']}'s crew, flags per game over its last 32 games (pulled toward league "
-                           "average when the sample is small).")
-            else:
-                crew = league
-                st.caption("Pick a referee crew in the sidebar to compare it with the league average.")
-            label = {"crew_def_hold": "Def. holding", "crew_off_hold": "Off. holding",
-                     "crew_roughing": "Roughing", "crew_dpi": "Pass interference"}
-            st.html('<div class="pc-stats" style="margin-top:4px;border-top:0;padding-top:0">' + "".join(
-                stat(label[c], f"{crew[c]:.2f}", f"{crew[c] - league[c]:+.2f} vs average per game")
-                for c in ["crew_def_hold", "crew_off_hold", "crew_roughing", "crew_dpi"]) + "</div>")
-            st.caption("Holding and roughing are consistent by crew; pass interference isn't (a crew's history "
-                       "says almost nothing about its next game). Even a flag-happy crew only moves a pass "
-                       "play's chance of drawing a flag from about 3.3% to 3.7%.")
-
-        with st.expander("How kill calls are scored"):
-            st.markdown("""
-- Box-look chances come from a model of what defenses show in this situation (2022–25 data).
-- How runs and passes do against each box count comes from the run and pass models. On 2024–25 games
-  they never saw, their pass-vs-run edge by box matched reality: +0.07 vs +0.08 actual with 5 or fewer,
-  +0.11 vs +0.10 with 6, +0.15 vs +0.15 with 7, +0.22 vs +0.18 with 8+.
-- Box effects for individual play types did **not** hold up from 2024 to 2025, so a kill is always a
-  run/pass pair.
-- Play-action partly works *because* teams run, which the model can't see. Use the "if you want a run"
-  line when you need to run.
-""")
+        details(sheet, kw["referee"])
 
 # ---- Tab 3: proof ---------------------------------------------------------------------
 with tab_proof:

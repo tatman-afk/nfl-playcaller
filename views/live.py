@@ -7,7 +7,7 @@ import espn
 from capture import live_capture
 from playbook import no_kill_reason
 from scorebug import parse_best as parse_scorebug
-from ui import (hero, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
+from ui import (hero, details, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
                 scout_for, scout_html,
                 scorebug_html, sheet_for, teams)
 
@@ -84,6 +84,9 @@ def render_call(g, note=None, side=None):
     if not kk["pairs"]:
         st.markdown(no_kill_reason(kk))
     st.caption("Uses each team's current healthy starters and an average referee crew.")
+    st.html('<div style="height:8px"></div>')
+    details(sh, None, "ESPN doesn't list the referee crew before the game, so Live uses a league-average crew. "
+                      "Pick a crew on the Test page to see how one compares.")
 
 
 @st.cache_data(ttl=60, show_spinner=False)
