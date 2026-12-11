@@ -7,7 +7,7 @@ import espn
 from capture import live_capture
 from playbook import no_kill_reason
 from scorebug import parse_best as parse_scorebug
-from ui import (field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, run_pass_for,
+from ui import (field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
                 scorebug_html, sheet_for, teams)
 
 EXAMPLES = {
@@ -54,8 +54,9 @@ def show_call(text, my_team, opp, score_fallback):
     render_call(g, f"Not read from the scorebug, so using defaults: {', '.join(notes)}." if notes else None)
 
 
-def render_call(g, note=None):
-    """Scorebug, field, 4th-down decision, best play and call + kill for one situation."""
+def render_call(g, note=None, side=None):
+    """Scorebug, field, 4th-down decision, best play and call + kill for one situation.
+    The call-mix chart goes in `side` when there's a free column, else under the call."""
     lk = dict(down=g["down"], togo=int(min(g["togo"], g["yardline_100"])), yardline=int(g["yardline_100"]),
               score_diff=g.get("score_diff", 0), qtr=g.get("qtr", 1), clock=g.get("clock", "15:00"),
               offense=g.get("offense"), defense=g.get("defense"),
@@ -72,6 +73,11 @@ def render_call(g, note=None):
     sh = sheet_for(rank_by="auto", **lk)
     st.html(hero_html(sh, {**lk, "rank_by": "auto"}, run_pass_for(**lk),
                       "If you go for it, run this" if lk["down"] == 4 else "Best play"))
+    with side if side is not None else st.container():
+        st.html('<div class="pc-section"' + (' style="margin-top:18px"' if side is not None else '') +
+                '>The call mix</div><div class="pc-section-sub">Bars: how often the model would call each play '
+                'here. White ticks: how often NFL coaches do. This snap\'s call is drawn from this mix.</div>')
+        st.altair_chart(ranked_chart(sh), width="stretch", theme=None)
     kk = kills_for(rank_by="auto", **lk)
     st.html('<div class="pc-section">Call + kill</div>')
     st.html(kills_html(kk))
@@ -120,7 +126,7 @@ def espn_live(event_id):
         _card("Can't reach ESPN", "The live feed didn't answer. It will retry on its own; if it keeps failing, "
                                   "switch to Screen share above.")
         return
-    left, right = st.columns([4, 6], gap="large")
+    left, right = st.columns([5, 6], gap="large")
     with left:
         st.html(f'<div class="pc-sub" style="margin-top:0"><span style="color:var(--pc-accent)">●</span> '
                 f'Following ESPN · updated {at}</div>')
@@ -130,7 +136,7 @@ def espn_live(event_id):
         if g.get("status"):
             _card("Waiting for the next snap", g["status"])
             return
-        render_call(g)
+        render_call(g, side=left)
 
 
 def espn_mode():
@@ -159,7 +165,7 @@ def espn_mode():
     if not snaps:
         _card("No plays found", "ESPN has no play-by-play for this game yet.")
         return
-    left, right = st.columns([4, 6], gap="large")
+    left, right = st.columns([5, 6], gap="large")
     with left:
         i = st.slider("Snap", 1, len(snaps), 1, key=f"snap_{pick['id']}",
                       help="Step through every snap. The call is made before the play happens.") - 1
@@ -168,7 +174,7 @@ def espn_mode():
         _play_note(s.get("play"), "What actually happened")
     with right:
         st.html('<div class="pc-section" style="margin-top:0">The call</div>')
-        render_call(s)
+        render_call(s, side=left)
 
 
 @st.fragment
