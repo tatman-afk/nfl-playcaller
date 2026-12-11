@@ -1,0 +1,147 @@
+{
+  "fg_calibration_2024_25": [
+    {
+      "dist": "(0, 29]",
+      "kicks": "431",
+      "predicted": "0.983",
+      "actual": "0.979"
+    },
+    {
+      "dist": "(29, 39]",
+      "kicks": "544",
+      "predicted": "0.934",
+      "actual": "0.93"
+    },
+    {
+      "dist": "(39, 49]",
+      "kicks": "547",
+      "predicted": "0.815",
+      "actual": "0.804"
+    },
+    {
+      "dist": "(49, 54]",
+      "kicks": "308",
+      "predicted": "0.695",
+      "actual": "0.727"
+    },
+    {
+      "dist": "(54, 59]",
+      "kicks": "144",
+      "predicted": "0.627",
+      "actual": "0.674"
+    },
+    {
+      "dist": "(59, 70]",
+      "kicks": "20",
+      "predicted": "0.555",
+      "actual": "0.55"
+    }
+  ],
+  "go_epa_rmse": {
+    "model": 2.400831616846941,
+    "baseline_avg": 2.4073277745914656
+  },
+  "punt_epa_rmse": {
+    "model": 0.7428426612230222,
+    "baseline_avg": 0.7595221079057188
+  },
+  "fg_epa_rmse": {
+    "model": 1.2074167212333766,
+    "baseline_avg": 1.17590507767464
+  },
+  "conversion_calibration_2024_25": [
+    {
+      "togo": "1",
+      "tries": "685",
+      "predicted": "0.687",
+      "actual": "0.661"
+    },
+    {
+      "togo": "2",
+      "tries": "246",
+      "predicted": "0.572",
+      "actual": "0.61"
+    },
+    {
+      "togo": "3-4",
+      "tries": "354",
+      "predicted": "0.502",
+      "actual": "0.508"
+    },
+    {
+      "togo": "5-7",
+      "tries": "210",
+      "predicted": "0.419",
+      "actual": "0.4"
+    },
+    {
+      "togo": "8+",
+      "tries": "241",
+      "predicted": "0.259",
+      "actual": "0.257"
+    }
+  ],
+  "decisions_2024_25": {
+    "coaches": {
+      "punt": 0.516,
+      "fg": 0.259,
+      "go": 0.225
+    },
+    "model": {
+      "go": 0.442,
+      "punt": 0.346,
+      "fg": 0.212
+    },
+    "agree": 0.6666234271630561,
+    "epa_when_matched_model": 0.031056943836571156,
+    "epa_when_not": -0.20191078251768668,
+    "model_says_go_coach_punted_or_kicked": 2064
+  },
+  "grid": {
+    "1": {
+      "80": "go",
+      "65": "go",
+      "55": "go",
+      "45": "go",
+      "35": "go",
+      "25": "go",
+      "10": "go"
+    },
+    "2": {
+      "80": "go",
+      "65": "go",
+      "55": "go",
+      "45": "go",
+      "35": "go",
+      "25": "go",
+      "10": "go"
+    },
+    "4": {
+      "80": "go",
+      "65": "go",
+      "55": "go",
+      "45": "go",
+      "35": "go",
+      "25": "go",
+      "10": "go"
+    },
+    "7": {
+      "80": "punt",
+      "65": "punt",
+      "55": "punt",
+      "45": "go",
+      "35": "fg",
+      "25": "fg",
+      "10": "fg"
+    },
+    "10": {
+      "80": "punt",
+      "65": "punt",
+      "55": "punt",
+      "45": "punt",
+      "35": "fg",
+      "25": "fg",
+      "10": "fg"
+    }
+  }
+}

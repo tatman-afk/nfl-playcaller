@@ -1,0 +1,41 @@
+{
+  "run": {
+    "test_plays": 26298,
+    "rmse_model": 0.8086453244530084,
+    "rmse_baseline_avg": 0.8133154660154635,
+    "corr_pred_vs_actual": 0.10986712476882332
+  },
+  "pass": {
+    "test_plays": 39850,
+    "rmse_model": 1.2723356035041256,
+    "rmse_baseline_avg": 1.276609584356645,
+    "corr_pred_vs_actual": 0.08366703061100725
+  },
+  "pass_tendency_auc": 0.8036110044769185,
+  "backtest": {
+    "plays_judged": 47224,
+    "epa_when_followed": 0.08018701444426994,
+    "epa_when_ignored": -0.030548701215423402,
+    "share_followed": 0.505886837201423,
+    "model_says_pass_rate": 0.8532949347789259,
+    "coaches_pass_rate": 0.4947060816533966,
+    "epa_all_passes": 0.07021261472384004,
+    "epa_all_runs": -0.018333028424500537
+  },
+  "edge_buckets": {
+    "actual EPA when ran": {
+      "strong run": 0.04,
+      "lean run": -0.039,
+      "toss-up": -0.018,
+      "lean pass": -0.022,
+      "strong pass": -0.055
+    },
+    "actual EPA when passed": {
+      "strong run": -0.012,
+      "lean run": 0.047,
+      "toss-up": 0.076,
+      "lean pass": 0.116,
+      "strong pass": 0.122
+    }
+  }
+}

@@ -1,0 +1,269 @@
+"""Call sheet page: set the situation in the sidebar, get the ranked calls."""
+import json
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+from features import CREW_FLAGS
+from playbook import no_kill_reason, run_kill_text
+from recommend import RATINGS as RATINGS_NOW
+from recommend import DATA_INFO, PLAYS, default_lineup, roster
+from ui import (C, chart_frame, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
+                ranked_chart, referees, run_pass_for, scorebug_html, sheet_for, stat, styled, teams)
+
+# ---- Sidebar: the situation ------------------------------------------------------------
+with st.sidebar:
+    st.markdown("### Situation")
+    down = st.segmented_control("Down", [1, 2, 3, 4], default=3,
+                                format_func=lambda d: {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}[d]) or 1
+    own_side = st.slider("Ball on (yards from your goal line)", 1, 99, 45)
+    yardline_100 = 100 - own_side
+    c1, c2 = st.columns(2)
+    togo = c1.number_input("Yards to go", 1, 30, 10)
+    togo = min(togo, yardline_100)  # can't need more yards than the end zone is away
+    score = c2.number_input("Score (you − them)", -40, 40, 0)
+    c1, c2 = st.columns(2)
+    qtr = c1.selectbox("Quarter", [1, 2, 3, 4], index=0, format_func=lambda q: f"Q{q}")
+    clock = c2.text_input("Clock", "15:00")
+    c1, c2 = st.columns(2)
+    timeouts = c1.selectbox("Your timeouts", [3, 2, 1, 0])
+    opp_timeouts = c2.selectbox("Their timeouts", [3, 2, 1, 0])
+    rank_choice = st.segmented_control(
+        "Rank calls by", ["Auto", "Points", "Win chance"], default="Auto",
+        help="Auto ranks by expected points through the 3rd quarter and by win probability "
+             "in the 4th, when the clock and score matter more than points.") or "Auto"
+
+    st.markdown("### Matchup")
+    team_opts = ["League average"] + teams()
+    offense = st.selectbox("Your offense", team_opts)
+    defense = st.selectbox("Opponent defense", team_opts)
+    referee = st.selectbox("Referee crew", ["Average crew"] + referees(),
+                           help="Crews differ in how often they call holding and roughing the passer. "
+                                "Pass interference was not consistent by crew in our tests.")
+
+    off_team = None if offense == "League average" else offense
+    lineup = default_lineup(off_team)
+    tags = dict(zip(RATINGS_NOW.name, RATINGS_NOW.injury))
+    tag = lambda n: f"{n} ({tags[n]})" if tags.get(n) else n
+    with st.expander("Players on the field", expanded=off_team is not None):
+        st.caption(f"{DATA_INFO['season']} rosters, week {DATA_INFO['roster_week']} · depth chart "
+                   f"{DATA_INFO['depth_chart']}. Defaults are this week's healthy starters.")
+
+        def pick(label, role, default, k):
+            names = roster(off_team, role).name.tolist()
+            opts = ["League average"] + names
+            idx = opts.index(default) if default in opts else 0
+            return st.selectbox(label, opts, index=idx, key=f"{k}_{offense}", format_func=tag)
+        qb_name = pick("Quarterback", "qb", lineup["qb"], "qb")
+        rb_name = pick("Running back", "rb", lineup["rb"], "rb")
+        rec_opts = roster(off_team, "rec").name.tolist()
+        receivers = st.multiselect("Receivers (up to 3)", rec_opts,
+                                   default=[r for r in lineup["receivers"] if r in rec_opts],
+                                   max_selections=3, key=f"rec_{offense}", format_func=tag)
+        ol_n = st.slider("Starting offensive linemen in", 0, 5, 4,
+                         help="Linemen who usually play 60%+ of snaps. A typical play has 4 of 5.")
+        def_n = st.slider("Opponent's every-down defenders in", 0, 11, 4,
+                          help="Defenders who usually play 60%+ of snaps. Defenses rotate a lot; 4 is typical.")
+
+    with st.expander("Pre-snap look and weather"):
+        personnel = st.selectbox("Your personnel (RB+TE)", ["11", "12", "21", "13", "22", "10", "01", "02"],
+                                 help="11 = 1 RB, 1 TE, 3 WR. 12 = 1 RB, 2 TE. 22 = 2 RB, 2 TE.")
+        know_box = st.toggle("I can see the box count")
+        box = st.slider("Defenders in the box", 4, 9, 7) if know_box else None
+        dome = st.toggle("Dome / closed roof")
+        wind = 0 if dome else st.slider("Wind (mph)", 0, 30, 0, help="Mostly affects field goal range.")
+
+try:
+    m, s = map(int, clock.split(":"))
+    assert 0 <= m <= 15 and 0 <= s < 60
+except Exception:
+    st.sidebar.error("Clock should look like 8:45")
+    st.stop()
+
+kw = dict(down=down, togo=int(togo), yardline=int(yardline_100), score_diff=int(score), qtr=qtr,
+          clock=clock, offense=off_team, defense=None if defense == "League average" else defense,
+          referee=None if referee == "Average crew" else referee, personnel=personnel, box=box,
+          timeouts=timeouts, opp_timeouts=opp_timeouts,
+          qb=None if qb_name == "League average" else qb_name,
+          rb=None if rb_name == "League average" else rb_name,
+          receivers=receivers, ol_starters=ol_n / 5, def_starters=def_n / 11, wind=wind, dome=dome)
+RANK_BY = {"Auto": "auto", "Points": "points", "Win chance": "win"}[rank_choice]
+
+# ---- Header: scorebug + field ------------------------------------------------------------
+tab_call, tab_proof, tab_how = st.tabs(["Play call", "Does it work?", "How it works"])
+
+# ---- Tab 1: call sheet ----------------------------------------------------------------
+with tab_call:
+    st.html(scorebug_html(off_team, kw["defense"], down, int(togo), yardline_100, qtr, clock, int(score),
+                          timeouts, opp_timeouts))
+    st.markdown(field_html(yardline_100, int(togo), off_team, kw["defense"]), unsafe_allow_html=True)
+    st.html('<div style="height:16px"></div>')
+    sheet = sheet_for(rank_by=RANK_BY, **kw)
+    rp = run_pass_for(**kw)  # only used for the league pass rate
+    k = kills_for(rank_by=RANK_BY, **kw)
+    seen = None
+    if kw["box"] is not None:
+        seen = "5 or fewer" if kw["box"] <= 5 else "8+" if kw["box"] >= 8 else str(int(kw["box"]))
+
+    if down == 4:
+        st.html(fourth_html(fourth_for(rank_by=RANK_BY, **kw)))
+        st.html('<div style="height:16px"></div>')
+    left, right = st.columns([5, 6], gap="large")
+    with left:
+        st.html(hero_html(sheet, {**kw, "rank_by": RANK_BY}, rp,
+                          "If you go for it, run this" if down == 4 else "Top call"))
+
+        st.html('<div class="pc-section">Call + kill' + (" (if you go for it)" if down == 4 else "") + '</div>'
+                '<div class="pc-section-sub">Two plays called in the huddle. The QB reads the box at the line '
+                'and checks ("kill") to the second play when the look favors it.</div>')
+        st.html(kills_html(k, seen))
+        if not k["pairs"]:
+            st.markdown(no_kill_reason(k))
+        t = run_kill_text(k["run_kill"], "% win" if k["rank_by"] == "win" else " pts")
+        if t:
+            st.markdown(t.replace("If you want a run:", "**If you want a run:**"))
+
+    with right:
+        st.html('<div class="pc-section" style="margin-top:0">Every play type, ranked</div>'
+                '<div class="pc-section-sub">Blue calls are ones teams make here. Gray ones are rare, so the '
+                'model is guessing. Hover a bar for details.</div>')
+        st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
+
+        with st.expander("Table view"):
+            tbl = chart_frame(sheet)[["play", "epa", "win", "flag_pct", "called", "similar", "motion_txt", "throw"]]
+            st.dataframe(tbl, hide_index=True, width="stretch", column_config={
+                "play": "Play type",
+                "epa": st.column_config.NumberColumn("Expected points", format="%+.2f"),
+                "win": st.column_config.NumberColumn("Win chance (pts)", format="%+.2f"),
+                "flag_pct": st.column_config.NumberColumn("Draws a flag", format="%.1f%%"),
+                "called": st.column_config.NumberColumn("Teams call it", format="%.0f%%"),
+                "similar": st.column_config.NumberColumn("Similar plays", format="%d"),
+                "motion_txt": "Motion", "throw": "Throw"})
+
+        with st.expander("Referee crew tendencies"):
+            crew_cols = list(CREW_FLAGS)
+            league = PLAYS[crew_cols].mean()
+            if kw["referee"]:
+                r = PLAYS[PLAYS.official_name == kw["referee"]].sort_values(["season", "week"])[crew_cols].dropna()
+                crew = r.iloc[-1] if len(r) else league
+                st.caption(f"{kw['referee']}'s crew, flags per game over its last 32 games (pulled toward league "
+                           "average when the sample is small).")
+            else:
+                crew = league
+                st.caption("Pick a referee crew in the sidebar to compare it with the league average.")
+            label = {"crew_def_hold": "Def. holding", "crew_off_hold": "Off. holding",
+                     "crew_roughing": "Roughing", "crew_dpi": "Pass interference"}
+            st.html('<div class="pc-stats" style="margin-top:4px;border-top:0;padding-top:0">' + "".join(
+                stat(label[c], f"{crew[c]:.2f}", f"{crew[c] - league[c]:+.2f} vs average per game")
+                for c in ["crew_def_hold", "crew_off_hold", "crew_roughing", "crew_dpi"]) + "</div>")
+            st.caption("Holding and roughing are consistent by crew; pass interference isn't (a crew's history "
+                       "says almost nothing about its next game). Even a flag-happy crew only moves a pass "
+                       "play's chance of drawing a flag from about 3.3% to 3.7%.")
+
+        with st.expander("How kill calls are scored"):
+            st.markdown("""
+- Box-look chances come from a model of what defenses show in this situation (2022–25 data).
+- How runs and passes do against each box count comes from the run and pass models. On 2024–25 games
+  they never saw, their pass-vs-run edge by box matched reality: +0.07 vs +0.08 actual with 5 or fewer,
+  +0.11 vs +0.10 with 6, +0.15 vs +0.15 with 7, +0.22 vs +0.18 with 8+.
+- Box effects for individual play types did **not** hold up from 2024 to 2025, so a kill is always a
+  run/pass pair.
+- Play-action partly works *because* teams run, which the model can't see. Use the "if you want a run"
+  line when you need to run.
+""")
+
+# ---- Tab 3: proof ---------------------------------------------------------------------
+with tab_proof:
+    rc = json.load(open("report_concepts.json"))
+    rrp = json.load(open("report.json"))
+    bt = rc["backtest_2025"]
+    st.html('<div class="pc-section" style="margin-top:6px">Tested on the 2025 season, which the model never saw</div>'
+            '<div class="pc-stats" style="border-top:0;padding-top:0;margin-top:8px">'
+            + stat("Coach called the model's top pick", f"{bt['epa_when_called_model_top_pick']:+.3f}", "EPA per play")
+            + stat("Coach called something else", f"{bt['epa_otherwise']:+.3f}", "EPA per play")
+            + stat("Run/pass model followed", f"{rrp['backtest']['epa_when_followed']:+.3f}", "2024–25, EPA per play")
+            + stat("Always pass", f"{rrp['backtest']['epa_all_passes']:+.3f}", "same plays, for comparison")
+            + "</div>")
+
+    b = pd.DataFrame(rc["edge_buckets"])
+    b["actual_minus_expected"] = b.actual_minus_expected.astype(float)
+    b["plays"] = b.plays.astype(int)
+    b["sign"] = b.actual_minus_expected.map(lambda v: "Better than expected" if v >= 0 else "Worse than expected")
+    sign_scale = alt.Scale(domain=["Better than expected", "Worse than expected"], range=[C["blue"], C["red"]])
+    zero_h = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=C["faint"]).encode(y="y:Q")
+
+    c1, c2 = st.columns(2, gap="large")
+    with c1:
+        st.html('<div class="pc-section">Calls grouped by how much the model liked them</div>'
+                '<div class="pc-section-sub">How each 2025 call did compared with an average call in the same spot.</div>')
+        proof = alt.Chart(b).mark_bar(cornerRadiusEnd=4, size=40).encode(
+            x=alt.X("edge_bucket:N", sort=b.edge_bucket.tolist(), title="Model's view of the call",
+                    axis=alt.Axis(labelAngle=0, ticks=False)),
+            y=alt.Y("actual_minus_expected:Q", title="Actual EPA vs. expected", axis=alt.Axis(format="+.2f")),
+            color=alt.Color("sign:N", title=None, scale=sign_scale, legend=alt.Legend(orient="top")),
+            tooltip=[alt.Tooltip("edge_bucket:N", title="Model's view"),
+                     alt.Tooltip("actual_minus_expected:Q", title="EPA vs expected", format="+.3f"),
+                     alt.Tooltip("plays:Q", title="Plays", format=",")])
+        st.altair_chart(styled(proof + zero_h, 300), width="stretch", theme=None)
+    with c2:
+        lg = rc["late_game_backtest_2025"]
+        lb = pd.DataFrame({"edge_bucket": b.edge_bucket.tolist(),
+                           "v": lg["rank_by_win_prob"]["buckets_win_pct_vs_expected"]})
+        lb["sign"] = lb.v.map(lambda v: "Better than expected" if v >= 0 else "Worse than expected")
+        st.html('<div class="pc-section">Late game: ranking by win probability</div>'
+                f'<div class="pc-section-sub">{lg["plays"]:,} 4th-quarter and overtime plays from 2025.</div>')
+        st.altair_chart(styled(alt.Chart(lb).mark_bar(cornerRadiusEnd=4, size=40).encode(
+            x=alt.X("edge_bucket:N", sort=lb.edge_bucket.tolist(), title="Model's view of the call",
+                    axis=alt.Axis(labelAngle=0, ticks=False)),
+            y=alt.Y("v:Q", title="Win chance vs. expected (pct. points)", axis=alt.Axis(format="+.2f")),
+            color=alt.Color("sign:N", title=None, scale=sign_scale, legend=alt.Legend(orient="top")),
+            tooltip=[alt.Tooltip("edge_bucket:N", title="Model's view"),
+                     alt.Tooltip("v:Q", title="Win chance vs expected (%)", format="+.3f")]) + zero_h, 300),
+            width="stretch", theme=None)
+        st.caption("Honest result: late-game outcomes are very noisy. Neither ranking (win probability: rank "
+                   "correlation 0.008; expected points: 0.006) clearly beats chance in one season. Win probability "
+                   "is used late because it's the right goal and accounts for the clock.")
+
+    st.html('<div class="pc-section">Model\'s top pick vs. what coaches call</div>'
+            '<div class="pc-section-sub">The model picks play-action far more than coaches do. Play-action works '
+            'partly because it\'s a surprise, so read it as "call play-action more," not "always."</div>')
+    mix = pd.DataFrame(rc["model_vs_coaches_mix"]).T.reset_index(names="play")
+    mix = mix.melt("play", var_name="who", value_name="share")
+    mix["who"] = mix.who.map({"model": "Model's top pick", "coaches": "Coaches' calls"})
+    mix_order = mix[mix.who == "Coaches' calls"].sort_values("share", ascending=False).play.tolist()
+    st.altair_chart(styled(alt.Chart(mix).mark_bar(cornerRadiusEnd=4).encode(
+        y=alt.Y("play:N", sort=mix_order, title=None, axis=alt.Axis(ticks=False, domain=False)),
+        yOffset=alt.YOffset("who:N", sort=["Coaches' calls", "Model's top pick"]),
+        x=alt.X("share:Q", title="Share of 2025 plays", axis=alt.Axis(format="%")),
+        color=alt.Color("who:N", title=None, sort=["Coaches' calls", "Model's top pick"],
+                        scale=alt.Scale(range=[C["orange"], C["blue"]]), legend=alt.Legend(orient="top")),
+        tooltip=[alt.Tooltip("play:N", title="Play type"), alt.Tooltip("who:N", title=" "),
+                 alt.Tooltip("share:Q", title="Share", format=".1%")]), 400), width="stretch", theme=None)
+
+# ---- Tab 4: method --------------------------------------------------------------------
+with tab_how:
+    c1, c2 = st.columns(2, gap="large")
+    c1.markdown("""
+#### Data
+NFL play-by-play from [nflverse](https://github.com/nflverse): 343,000 regular-season plays (2016–2025)
+for run vs pass, and 139,000 plays (2022–2025) with FTN charting labels for play types. The dashboard also
+reads this season's games, rosters, depth charts and injury reports.
+
+#### Inputs (pre-snap only)
+Down, distance, field position, score, clock, win probability, timeouts, personnel, defenders in the box,
+home field, weather, betting spread, team run and pass efficiency over the **previous** 10 games, the players
+on the field, and the referee crew's history. Nothing from the future leaks in.
+""")
+    c2.markdown("""
+#### Models (LightGBM)
+- *Outcome:* expected points (and win probability) for this situation and play type.
+- *Tendency:* how often teams call each play type here. Calls made under 3% of the time are shown gray.
+- *Box looks:* what the defense is likely to show, for call + kill pairs.
+- *4th down:* conversion chance, field goal range, and punt distance, valued on one scale.
+
+#### Honest limits
+- It learns only from calls coaches chose to make (selection bias).
+- Expected points ignore the clock; late in close games, win probability matters more.
+- Play types are labeled by the call, not the result, so sacks stay with the call that caused them.
+""")

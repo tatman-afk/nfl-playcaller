@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+.streamlit/secrets.toml
+# Raw and intermediate data (hundreds of MB): rebuild with src/download.py + src/features.py.
+# The app only needs the small files in data/app/.
+data/*
+!data/app/

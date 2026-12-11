@@ -1,0 +1,94 @@
+{
+  "log_loss_model": 1.0139468125705364,
+  "log_loss_base_rates": 1.155970354980887,
+  "accuracy": 0.5485930893716285,
+  "epa_by_box_1st_2nd_down": {
+    "Dropback pass": {
+      "5 or fewer": 0.051,
+      "6": 0.054,
+      "7": 0.057,
+      "8+": 0.037
+    },
+    "Inside run": {
+      "5 or fewer": 0.002,
+      "6": -0.033,
+      "7": -0.053,
+      "8+": -0.071
+    },
+    "Outside run": {
+      "5 or fewer": -0.06,
+      "6": -0.033,
+      "7": -0.061,
+      "8+": -0.083
+    },
+    "Play-action pass": {
+      "5 or fewer": 0.097,
+      "6": 0.103,
+      "7": 0.107,
+      "8+": 0.127
+    },
+    "QB sneak": {
+      "5 or fewer": 0.548,
+      "6": -0.081,
+      "7": 0.115,
+      "8+": 0.195
+    },
+    "RPO": {
+      "5 or fewer": 0.023,
+      "6": -0.012,
+      "7": -0.002,
+      "8+": -0.004
+    },
+    "Screen": {
+      "5 or fewer": -0.018,
+      "6": -0.066,
+      "7": 0.042,
+      "8+": 0.098
+    },
+    "Trick play": {
+      "5 or fewer": -0.096,
+      "6": 0.12,
+      "7": 0.105,
+      "8+": 0.098
+    }
+  },
+  "box_adjustment_check": {
+    "cell_corr_2024_vs_2025": 0.2457994731894909,
+    "mse_2025_without": 1.218402961592586,
+    "mse_2025_with_2024_adjustment": 1.2188435835793765
+  },
+  "box_adjustment_epa": {
+    "Dropback pass | 5 or fewer": 0.029,
+    "Dropback pass | 6": 0.02,
+    "Dropback pass | 7": -0.005,
+    "Dropback pass | 8+": -0.024,
+    "Inside run | 5 or fewer": 0.025,
+    "Inside run | 6": -0.001,
+    "Inside run | 7": -0.034,
+    "Inside run | 8+": -0.016,
+    "Outside run | 5 or fewer": 0.003,
+    "Outside run | 6": 0.018,
+    "Outside run | 7": 0.0,
+    "Outside run | 8+": -0.011,
+    "Play-action pass | 5 or fewer": -0.011,
+    "Play-action pass | 6": 0.015,
+    "Play-action pass | 7": 0.011,
+    "Play-action pass | 8+": 0.024,
+    "QB sneak | 5 or fewer": -0.0,
+    "QB sneak | 6": 0.02,
+    "QB sneak | 7": 0.043,
+    "QB sneak | 8+": 0.101,
+    "RPO | 5 or fewer": -0.01,
+    "RPO | 6": -0.021,
+    "RPO | 7": -0.028,
+    "RPO | 8+": 0.008,
+    "Screen | 5 or fewer": 0.023,
+    "Screen | 6": -0.0,
+    "Screen | 7": 0.081,
+    "Screen | 8+": 0.03,
+    "Trick play | 5 or fewer": 0.002,
+    "Trick play | 6": -0.04,
+    "Trick play | 7": -0.025,
+    "Trick play | 8+": 0.055
+  }
+}

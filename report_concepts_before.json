@@ -1,0 +1,104 @@
+{
+  "outcome_rmse": {
+    "model": 1.1082548020152547,
+    "baseline_play_type_average": 1.1116042475754528
+  },
+  "win_prob_rmse": {
+    "model": 4.133867102631126,
+    "baseline_play_type_average": 4.168001563948406
+  },
+  "backtest_2025": {
+    "epa_when_called_model_top_pick": 0.06331223374364696,
+    "epa_otherwise": -0.0033772972558672016,
+    "share_followed": 0.31319903696705576
+  },
+  "edge_buckets": [
+    {
+      "edge_bucket": "model hated it",
+      "plays": "6563",
+      "actual_epa": "-0.01",
+      "actual_minus_expected": "-0.066"
+    },
+    {
+      "edge_bucket": "model disliked",
+      "plays": "6562",
+      "actual_epa": "-0.04",
+      "actual_minus_expected": "-0.042"
+    },
+    {
+      "edge_bucket": "neutral",
+      "plays": "6563",
+      "actual_epa": "-0.03",
+      "actual_minus_expected": "-0.018"
+    },
+    {
+      "edge_bucket": "model liked",
+      "plays": "6562",
+      "actual_epa": "0.061",
+      "actual_minus_expected": "0.015"
+    },
+    {
+      "edge_bucket": "model loved it",
+      "plays": "6563",
+      "actual_epa": "0.107",
+      "actual_minus_expected": "0.061"
+    }
+  ],
+  "model_vs_coaches_mix": {
+    "QB sneak": {
+      "model": 0.037,
+      "coaches": 0.009
+    },
+    "Inside run": {
+      "model": 0.012,
+      "coaches": 0.174
+    },
+    "Outside run": {
+      "model": 0.011,
+      "coaches": 0.165
+    },
+    "RPO": {
+      "model": 0.02,
+      "coaches": 0.062
+    },
+    "Screen": {
+      "model": 0.004,
+      "coaches": 0.04
+    },
+    "Dropback pass": {
+      "model": 0.27,
+      "coaches": 0.422
+    },
+    "Play-action pass": {
+      "model": 0.628,
+      "coaches": 0.124
+    },
+    "Trick play": {
+      "model": 0.02,
+      "coaches": 0.004
+    }
+  },
+  "late_game_backtest_2025": {
+    "plays": 9146,
+    "rank_by_win_prob": {
+      "buckets_win_pct_vs_expected": [
+        -0.161,
+        -0.122,
+        -0.057,
+        -0.051,
+        0.189
+      ],
+      "best_minus_worst_bucket": 0.35
+    },
+    "rank_by_points": {
+      "buckets_win_pct_vs_expected": [
+        -0.313,
+        -0.001,
+        -0.062,
+        -0.015,
+        0.19
+      ],
+      "best_minus_worst_bucket": 0.503
+    }
+  }
+}

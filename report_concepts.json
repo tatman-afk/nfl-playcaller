@@ -1,0 +1,163 @@
+{
+  "outcome_rmse": {
+    "model": 1.1038129196528668,
+    "baseline_play_type_average": 1.1074911177106292,
+    "model_without_players_and_crew": 1.104216594782202,
+    "corr_with_players_and_crew": 0.09135936583166927,
+    "corr_without": 0.08745508641509654
+  },
+  "importance_share": {
+    "down": 0.068,
+    "ydstogo": 0.062,
+    "game_seconds_remaining": 0.061,
+    "yardline_100": 0.058,
+    "concept": 0.058,
+    "qb_rating": 0.053,
+    "wp": 0.051,
+    "rb_rating": 0.049,
+    "half_seconds_remaining": 0.048,
+    "def_pass_epa": 0.047,
+    "rec_rating": 0.043,
+    "off_pass_epa": 0.041,
+    "off_run_epa": 0.039,
+    "def_run_epa": 0.034,
+    "crew_off_hold": 0.03
+  },
+  "flag_model": {
+    "test_flag_rate": 0.024784954074938036,
+    "auc": 0.6715685981374162,
+    "auc_without_crew": 0.6685568404667892
+  },
+  "flag_chance_by_crew_pct": {
+    "QB sneak": {
+      "strict_crew": 0.95,
+      "flag_happy_crew": 0.97
+    },
+    "Inside run": {
+      "strict_crew": 0.9,
+      "flag_happy_crew": 0.95
+    },
+    "Outside run": {
+      "strict_crew": 1.02,
+      "flag_happy_crew": 0.94
+    },
+    "RPO": {
+      "strict_crew": 1.07,
+      "flag_happy_crew": 1.0
+    },
+    "Screen": {
+      "strict_crew": 0.95,
+      "flag_happy_crew": 0.97
+    },
+    "Dropback pass": {
+      "strict_crew": 3.27,
+      "flag_happy_crew": 3.63
+    },
+    "Play-action pass": {
+      "strict_crew": 3.28,
+      "flag_happy_crew": 3.73
+    },
+    "Trick play": {
+      "strict_crew": 1.06,
+      "flag_happy_crew": 1.08
+    }
+  },
+  "win_prob_rmse": {
+    "model": 4.1328055115726485,
+    "baseline_play_type_average": 4.1656502660166215
+  },
+  "backtest_2025": {
+    "epa_when_called_model_top_pick": 0.0672928846742287,
+    "epa_otherwise": 0.002154974112641892,
+    "share_followed": 0.3312727802886718
+  },
+  "edge_buckets": [
+    {
+      "edge_bucket": "model hated it",
+      "plays": "6859",
+      "actual_epa": "-0.025",
+      "actual_minus_expected": "-0.071"
+    },
+    {
+      "edge_bucket": "model disliked",
+      "plays": "6859",
+      "actual_epa": "-0.053",
+      "actual_minus_expected": "-0.046"
+    },
+    {
+      "edge_bucket": "neutral",
+      "plays": "6859",
+      "actual_epa": "0.01",
+      "actual_minus_expected": "0.011"
+    },
+    {
+      "edge_bucket": "model liked",
+      "plays": "6859",
+      "actual_epa": "0.068",
+      "actual_minus_expected": "0.023"
+    },
+    {
+      "edge_bucket": "model loved it",
+      "plays": "6859",
+      "actual_epa": "0.12",
+      "actual_minus_expected": "0.084"
+    }
+  ],
+  "model_vs_coaches_mix": {
+    "QB sneak": {
+      "model": 0.038,
+      "coaches": 0.009
+    },
+    "Inside run": {
+      "model": 0.009,
+      "coaches": 0.17
+    },
+    "Outside run": {
+      "model": 0.002,
+      "coaches": 0.163
+    },
+    "RPO": {
+      "model": 0.003,
+      "coaches": 0.061
+    },
+    "Screen": {
+      "model": 0.002,
+      "coaches": 0.04
+    },
+    "Dropback pass": {
+      "model": 0.292,
+      "coaches": 0.429
+    },
+    "Play-action pass": {
+      "model": 0.642,
+      "coaches": 0.125
+    },
+    "Trick play": {
+      "model": 0.014,
+      "coaches": 0.004
+    }
+  },
+  "late_game_backtest_2025": {
+    "plays": 9509,
+    "rank_by_win_prob": {
+      "buckets_win_pct_vs_expected": [
+        -0.166,
+        -0.155,
+        0.119,
+        -0.052,
+        0.185
+      ],
+      "best_minus_worst_bucket": 0.351
+    },
+    "rank_by_points": {
+      "buckets_win_pct_vs_expected": [
+        -0.195,
+        -0.051,
+        -0.022,
+        0.097,
+        0.103
+      ],
+      "best_minus_worst_bucket": 0.298
+    }
+  }
+}
