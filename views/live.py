@@ -7,7 +7,7 @@ import espn
 from capture import live_capture
 from playbook import no_kill_reason
 from scorebug import parse_best as parse_scorebug
-from ui import (field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
+from ui import (hero, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
                 scout_for, scout_html,
                 scorebug_html, sheet_for, teams)
 
@@ -17,9 +17,7 @@ EXAMPLES = {
     "SF goal to go": "SF 24-20 SEA · 1st & Goal at the SEA 6 · 4th 1:12 · SF ball",
 }
 
-st.html('<div class="pc-section" style="margin-top:4px;font-size:20px">Live</div>'
-        '<div class="pc-section-sub">Pick a game and the call updates on its own before every snap. Down, distance, '
-        'spot, score and timeouts come straight from ESPN\'s live feed. Screen share is there as a backup.</div>')
+hero("The call, every snap.", "Pick a game. The play call updates on its own before each snap, straight from ESPN's live feed.")
 
 
 def show_call(text, my_team, opp, score_fallback):
@@ -77,7 +75,7 @@ def render_call(g, note=None, side=None):
     with side if side is not None else st.container():
         st.html('<div class="pc-section"' + (' style="margin-top:18px"' if side is not None else '') +
                 '>The call mix</div><div class="pc-section-sub">Bars: how often the model would call each play '
-                'here. White ticks: how often NFL coaches do. This snap\'s call is drawn from this mix.</div>')
+                'here. Dark ticks: how often NFL coaches do. This snap\'s call is drawn from this mix.</div>')
         st.altair_chart(ranked_chart(sh), width="stretch", theme=None)
         st.html(scout_html(scout_for(**lk)))
     kk = kills_for(rank_by="auto", **lk)

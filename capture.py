@@ -37,34 +37,34 @@ HTML = """
 
 CSS = """
 [hidden] { display: none !important; }
-.cap { font-family: Inter, system-ui, sans-serif; color: #e7e9ec; display: flex; flex-direction: column; gap: 12px; }
+.cap { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Inter, sans-serif; color: #1d1d1f; display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .grow { flex: 1; }
-button { font: inherit; font-size: 14px; font-weight: 500; padding: 7px 14px; border-radius: 8px; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.14); background: #1b2129; color: #e7e9ec;
+button { font: inherit; font-size: 14px; font-weight: 400; padding: 8px 18px; border-radius: 980px; cursor: pointer;
+  border: 1px solid #0071e3; background: transparent; color: #0071e3;
   transition: background-color 150ms ease-out, border-color 150ms ease-out; }
-button:hover:not(:disabled) { border-color: rgba(255,255,255,.28); }
-button:focus-visible, select:focus-visible { outline: 2px solid #f2b31d; outline-offset: 2px; }
-button.primary { background: #f2b31d; color: #14110a; border-color: #f2b31d; font-weight: 600; }
-button.primary:hover { background: #f5c142; }
-button.ghost { background: transparent; }
-button.on { background: rgba(242,179,29,.12); border-color: rgba(242,179,29,.6); color: #f2b31d; }
+button:hover:not(:disabled) { background: rgba(0,113,227,.06); }
+button:focus-visible, select:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+button.primary { background: #0071e3; color: #fff; border-color: #0071e3; }
+button.primary:hover:not(:disabled) { background: #0077ed; }
+button.ghost { border-color: transparent; }
+button.on { background: #1d1d1f; border-color: #1d1d1f; color: #fff; }
 button:disabled { opacity: .45; cursor: not-allowed; }
-.status { font-size: 13px; color: #9aa3ad; display: inline-flex; align-items: center; gap: 7px; margin-left: 6px; }
-.status i { width: 8px; height: 8px; border-radius: 50%; background: #4a515b; }
-.status.live i { background: #4ec27f; box-shadow: 0 0 0 3px rgba(78,194,127,.18); }
+.status { font-size: 13px; color: #6e6e73; display: inline-flex; align-items: center; gap: 7px; margin-left: 6px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: #d2d2d7; }
+.status.live i { background: #30d158; box-shadow: 0 0 0 3px rgba(48,209,88,.2); }
 .status b { font-weight: 500; }
-.stage { position: relative; border-radius: 10px; overflow: hidden; background: #0a0c10;
-  border: 1px solid rgba(255,255,255,.08); aspect-ratio: 16 / 9; cursor: crosshair; touch-action: none; user-select: none; }
+.stage { position: relative; border-radius: 18px; overflow: hidden; background: #fff;
+  border: 1px solid #e8e8ed; aspect-ratio: 16 / 9; cursor: crosshair; touch-action: none; user-select: none; }
 .stage canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
-  font-size: 14px; color: #6b7480; pointer-events: none; }
-#sel { position: absolute; border: 2px solid #f2b31d; background: rgba(242,179,29,.1); border-radius: 4px;
+  font-size: 15px; color: #86868b; pointer-events: none; }
+#sel { position: absolute; border: 2px solid #0071e3; background: rgba(0,113,227,.08); border-radius: 4px;
   box-shadow: 0 0 0 9999px rgba(0,0,0,.45); pointer-events: none; }
-.hint { font-size: 13.5px; color: #9aa3ad; }
-.every { font-size: 13px; color: #9aa3ad; display: inline-flex; align-items: center; gap: 6px; }
-select { font: inherit; font-size: 13px; background: #1b2129; color: #e7e9ec; border: 1px solid rgba(255,255,255,.14);
-  border-radius: 6px; padding: 5px 6px; }
+.hint { font-size: 14px; color: #6e6e73; }
+.every { font-size: 13px; color: #6e6e73; display: inline-flex; align-items: center; gap: 6px; }
+select { font: inherit; font-size: 13px; background: #fff; color: #1d1d1f; border: 1px solid #d2d2d7;
+  border-radius: 8px; padding: 5px 6px; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 """
 

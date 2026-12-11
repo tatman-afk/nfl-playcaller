@@ -9,7 +9,7 @@ from features import CREW_FLAGS
 from playbook import no_kill_reason, run_kill_text
 from recommend import RATINGS as RATINGS_NOW
 from recommend import DATA_INFO, PLAYS, default_lineup, roster
-from ui import (C, chart_frame, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
+from ui import (hero, C, chart_frame, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
                 ranked_chart, referees, run_pass_for, scorebug_html, scout_for, scout_html, sheet_for, stat, styled,
                 teams)
 
@@ -92,6 +92,7 @@ kw = dict(down=down, togo=int(togo), yardline=int(yardline_100), score_diff=int(
 RANK_BY = {"Auto": "auto", "Points": "points", "Win chance": "win"}[rank_choice]
 
 # ---- Header: scorebug + field ------------------------------------------------------------
+hero("Test any situation.", "Set the down, distance, score and clock in the sidebar. See the call, and why.")
 tab_call, tab_proof, tab_how = st.tabs(["Play call", "Does it work?", "How it works"])
 
 # ---- Tab 1: call sheet ----------------------------------------------------------------
@@ -127,7 +128,7 @@ with tab_call:
 
     with right:
         st.html('<div class="pc-section" style="margin-top:0">The call mix</div>'
-                '<div class="pc-section-sub">Bars: how often the model would call each play here. White ticks: how '
+                '<div class="pc-section-sub">Bars: how often the model would call each play here. Dark ticks: how '
                 'often NFL coaches do. It starts from the coaches\' mix and leans toward what works; the top call is '
                 'drawn from this mix so the defense can\'t key on it. Gray plays are rare here. Hover for details.</div>')
         st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
