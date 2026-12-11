@@ -10,7 +10,8 @@ from playbook import no_kill_reason, run_kill_text
 from recommend import RATINGS as RATINGS_NOW
 from recommend import DATA_INFO, PLAYS, default_lineup, roster
 from ui import (C, chart_frame, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html,
-                ranked_chart, referees, run_pass_for, scorebug_html, sheet_for, stat, styled, teams)
+                ranked_chart, referees, run_pass_for, scorebug_html, scout_for, scout_html, sheet_for, stat, styled,
+                teams)
 
 # ---- Sidebar: the situation ------------------------------------------------------------
 with st.sidebar:
@@ -130,6 +131,8 @@ with tab_call:
                 'often NFL coaches do. It starts from the coaches\' mix and leans toward what works; the top call is '
                 'drawn from this mix so the defense can\'t key on it. Gray plays are rare here. Hover for details.</div>')
         st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
+        st.html(scout_html(scout_for(**kw)))
+        st.html('<div style="height:8px"></div>')
 
         with st.expander("Table view"):
             tbl = chart_frame(sheet)[["play", "epa", "win", "flag_pct", "called", "similar", "motion_txt", "throw"]]
@@ -259,6 +262,21 @@ It doesn't go all the way to "always pass": pushing further would rest on plays 
 call, where the data can't tell a good call from a lucky one (play-action looks great partly because
 teams call it when they expect it to work). The tilt is the strongest the real results can still vouch for:
 at least {rm['min_ess']:.0%} effective sample size.
+""")
+
+    rcv = json.load(open("report_coverage.json"))
+    cl, bl = rcv["coverage"], rcv["blitz"]
+    st.html('<div class="pc-section">Scouting the defense: what held up on 2025</div>')
+    st.markdown(f"""
+- **Coverage habits help a little.** Predicting each 2025 pass play's coverage (Cover 0/1/2/3/4/6, 2-Man):
+  log loss {cl['log_loss_2025_league_only']:.4f} from the situation alone, {min(cl['log_loss_2025_with_last_season_team_tendencies'].values()):.4f}
+  adding each defense's habits from the season before.
+- **Blitz habits help more**, because this season's games are available: {bl['log_loss_2025_2nd_half_league_only']:.4f} →
+  {min(bl['log_loss_with_first_half_team_tendencies'].values()):.4f} on the second half of 2025, using the first half.
+- **Valuing each pass call against the defense's likely coverages did not hold up**, so it doesn't change the call.
+  The predicted edges were tiny (about {rcv['matchup']['shift_sd']:.3f} pts) and didn't line up with real results.
+- **Call-vs-look edges shown in the scouting card** are the ones that pointed the same way in 2022–24 and 2025:
+  {"; ".join(f"{e['call']} vs {e['look']} ({e['edge_2022_24']:+.2f} / {e['edge_2025']:+.2f})" for e in rcv['stable_edges'])}.
 """)
 
 # ---- Tab 4: method --------------------------------------------------------------------

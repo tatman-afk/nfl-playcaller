@@ -111,6 +111,25 @@ the real outcomes can still vouch for (effective sample size ≥ 93%), then chec
 Each snap's call is drawn from the mix (the same draw for the same situation), the way a coordinator
 mixes calls so the defense can't key on them.
 
+## Scouting the defense ([src/train_coverage.py](src/train_coverage.py))
+Next Gen Stats coverage charting (2022–25 pass plays: Cover 0/1/2/3/4/6, 2-Man) and FTN pass-rusher counts
+(through this season) feed a scouting card next to every call: the coverages this defense is likely to
+play in this exact spot, how often it shows one deep safety, and its blitz rate. League models (LightGBM)
+are adjusted per defense with shrunk observed-vs-expected ratios, tuned on held-out data.
+
+What held up, tested on 2025:
+- Team coverage habits from the prior season help a little (log loss 1.659 → 1.645).
+  This season's coverage charting isn't public, so that's the best available.
+- Team blitz habits from earlier in the same season help more (0.549 → 0.540).
+- Edges that pointed the same way in 2022–24 and 2025: Screen vs blitz (+0.05 / +0.12 EPA); RPO vs blitz (-0.09 / -0.07 EPA); RPO vs man coverage (-0.05 / -0.10 EPA).
+
+What didn't: valuing each pass call against the defense's likely coverages. The model learned that some
+coverages are harder to pass against in general, but the call-specific differences were about
+0.001 points per play and didn't match 2025 results, and only 2 of 4 pass calls kept the
+same edge vs. one-high or two-high safeties. So scouting is shown next to the call, not baked into it.
+Route hints (routes thrown to that beat a coverage in both periods) are labeled as weaker evidence,
+because the QB picks the target after reading the coverage.
+
 ## Late game: win probability
 Expected points ignore the clock. Up 4 with two minutes left, an incomplete pass stops the clock,
 and that matters more than points. So the call sheet also predicts **win probability added**

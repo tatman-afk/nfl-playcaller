@@ -8,6 +8,7 @@ from capture import live_capture
 from playbook import no_kill_reason
 from scorebug import parse_best as parse_scorebug
 from ui import (field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
+                scout_for, scout_html,
                 scorebug_html, sheet_for, teams)
 
 EXAMPLES = {
@@ -78,6 +79,7 @@ def render_call(g, note=None, side=None):
                 '>The call mix</div><div class="pc-section-sub">Bars: how often the model would call each play '
                 'here. White ticks: how often NFL coaches do. This snap\'s call is drawn from this mix.</div>')
         st.altair_chart(ranked_chart(sh), width="stretch", theme=None)
+        st.html(scout_html(scout_for(**lk)))
     kk = kills_for(rank_by="auto", **lk)
     st.html('<div class="pc-section">Call + kill</div>')
     st.html(kills_html(kk))

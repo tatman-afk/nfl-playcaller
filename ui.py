@@ -8,7 +8,8 @@ import streamlit as st
 
 sys.path.insert(0, "src")
 from playbook import OPTION_NAMES, call_sheet, fourth_down, kill_pairs  # noqa: E402
-from recommend import PLAYS, recommend  # noqa: E402
+from matchup import scout  # noqa: E402
+from recommend import PLAYS, recommend, situation_row  # noqa: E402
 
 
 # ---- Tokens ---------------------------------------------------------------------------
@@ -196,6 +197,46 @@ def teams():
 def referees():
     recent = PLAYS[PLAYS.season >= PLAYS.season.max() - 1]
     return sorted(recent.official_name.dropna().unique())
+
+
+@st.cache_data(max_entries=256)
+def scout_for(down, togo, yardline, **kw):
+    import pandas as _pd
+    return scout(_pd.DataFrame([situation_row(down, togo, yardline, **kw)]), kw.get("defense"))
+
+
+def scout_html(s):
+    """Defense scouting card: likely coverages, safety look, blitz, and edges that held up."""
+    if not s:
+        return ""
+    who = e(s["defense"]) if s["defense"] else "A league-average defense"
+    cov = sorted(s["coverage"].items(), key=lambda kv: -kv[1])
+    bar = "".join(f'<i style="flex:{p:.4f};opacity:{.95 - .11 * i:.2f}" title="{e(c)}: {p:.0%}"></i>'
+                  for i, (c, p) in enumerate(cov))
+    lab = "".join(f'<span style="flex:{max(p, .1):.4f}">{e(c)} · {p:.0%}</span>' for c, p in cov if p >= .06)
+    lg = (lambda v: f"league {v:.0%}") if s["defense"] else (lambda v: "league, this spot")
+    stats = (stat("One deep safety", f"{s['one_high']:.0%}", f"Cover 0/1/3 · {lg(s['one_high_league'])}")
+             + stat("Blitz (5+ rushers)", f"{s['blitz']:.0%}", lg(s["blitz_league"])))
+    notes = []
+    for n in s["notes"]:
+        good = n["edge_2025"] > 0
+        notes.append(f'{"✓" if good else "✗"} <b>{e(n["call"])}</b> {"has beaten" if good else "has struggled against"} '
+                     f'{e(n["look"])}: {n["edge_2022_24"]:+.2f} pts (2022–24), {n["edge_2025"]:+.2f} (2025). '
+                     f'Expect {e(n["look"])} {n["chance"]:.0%} of the time here.')
+    hints = [f'vs. {e(c)}: {", ".join(e(h["route"]) for h in hs)}' for c, hs in s["hints"].items() if hs]
+    src = (f'Coverage habits from {s["cov_season"]} charting (this season\'s isn\'t public); blitz rate from '
+           f'{s["blitz_season"]} weeks 1–{s["blitz_weeks"]}.' if s["defense"] else
+           "Pick an opponent to see that defense's habits.")
+    return (f'<div class="pc-card pc-anim"><div class="pc-eyebrow"><span class="dot"></span>Scouting the defense</div>'
+            f'<div class="pc-sub" style="margin-top:4px">{who} in this spot is likely to play</div>'
+            f'<div class="pc-looks">{bar}</div><div class="pc-looks-l">{lab}</div>'
+            f'<div class="pc-stats two">{stats}</div>'
+            + ('<div class="pc-sub" style="margin-top:12px"><b style="color:var(--pc-text)">What has held up vs. these looks</b><br>'
+               + "<br>".join(notes) + "</div>" if notes else "")
+            + ('<div class="pc-sub" style="margin-top:10px"><b style="color:var(--pc-text)">Routes that have beaten '
+               'these coverages</b> (the route thrown to, so a lean): ' + " · ".join(hints) + "</div>" if hints else "")
+            + f'<div class="pc-note" style="margin-top:10px">{src} Scouting is shown next to the call, not baked into '
+            f'it: valuing each pass against these coverages didn\'t hold up on 2025 games.</div></div>')
 
 
 @st.cache_data(max_entries=256)

@@ -1,0 +1,148 @@
+{
+  "coverage": {
+    "classes": [
+      "Cover 0",
+      "Cover 1",
+      "Cover 2",
+      "Cover 3",
+      "Cover 4",
+      "Cover 6",
+      "2-Man"
+    ],
+    "log_loss_2025_league_only": 1.6585741315660387,
+    "log_loss_2025_with_last_season_team_tendencies": {
+      "50": 1.692296142118011,
+      "150": 1.6730350721711977,
+      "400": 1.6536582655102772,
+      "1000": 1.6451899501547502
+    },
+    "alpha": 1000,
+    "share_2025": {
+      "Cover 3": 0.282,
+      "Cover 1": 0.239,
+      "Cover 2": 0.233,
+      "Cover 4": 0.103,
+      "Cover 6": 0.055,
+      "2-Man": 0.049,
+      "Cover 0": 0.039
+    }
+  },
+  "blitz": {
+    "rate_2025": 0.2711166443210113,
+    "log_loss_2025_2nd_half_league_only": 0.5485047640509472,
+    "log_loss_with_first_half_team_tendencies": {
+      "50": 0.5404380962154767,
+      "150": 0.5399622298181307,
+      "400": 0.5409711924297804,
+      "1000": 0.5433933418451053
+    },
+    "alpha": 150
+  },
+  "matchup": {
+    "plays_2025": 20179,
+    "shift_sd": 0.0007085300097338185,
+    "slope_actual_on_predicted_shift": -26.486021332602483,
+    "slope_90pct": [
+      -49.154307237839205,
+      -4.3677527789539194
+    ],
+    "buckets_shift": [
+      -0.0008696109382895424,
+      -0.0001805950582550893,
+      4.625153313763651e-05,
+      0.00029741203643190176,
+      0.0009932960863730635
+    ],
+    "buckets_actual_minus_league": [
+      0.0009140319068623982,
+      -0.03386344792753938,
+      -0.02364651477506893,
+      -0.012694884224768927,
+      -0.06534646903816278
+    ]
+  },
+  "shell_edges": {
+    "train_2022_24": {
+      "Dropback pass": -0.005,
+      "Play-action pass": -0.033,
+      "RPO": 0.044,
+      "Screen": -0.006
+    },
+    "test_2025": {
+      "Dropback pass": 0.022,
+      "Play-action pass": -0.076,
+      "RPO": 0.031,
+      "Screen": 0.023
+    },
+    "same_direction": 2,
+    "calls": 4
+  },
+  "stable_edges": [
+    {
+      "look": "blitz",
+      "call": "Screen",
+      "edge_2022_24": 0.046,
+      "edge_2025": 0.123
+    },
+    {
+      "look": "blitz",
+      "call": "RPO",
+      "edge_2022_24": -0.088,
+      "edge_2025": -0.07
+    },
+    {
+      "look": "man coverage",
+      "call": "RPO",
+      "edge_2022_24": -0.05,
+      "edge_2025": -0.098
+    }
+  ],
+  "route_hints": {
+    "Cover 0": [],
+    "Cover 1": [
+      {
+        "route": "Swing",
+        "edge": 0.089,
+        "edge_2025": 0.186
+      }
+    ],
+    "Cover 2": [
+      {
+        "route": "Go",
+        "edge": 0.191,
+        "edge_2025": 0.053
+      },
+      {
+        "route": "In/Dig",
+        "edge": 0.094,
+        "edge_2025": 0.129
+      },
+      {
+        "route": "Slant",
+        "edge": 0.092,
+        "edge_2025": 0.095
+      }
+    ],
+    "Cover 3": [
+      {
+        "route": "Corner",
+        "edge": 0.179,
+        "edge_2025": 0.213
+      },
+      {
+        "route": "Go",
+        "edge": 0.12,
+        "edge_2025": 0.035
+      }
+    ],
+    "Cover 4": [
+      {
+        "route": "Hitch/Curl",
+        "edge": 0.059,
+        "edge_2025": 0.015
+      }
+    ],
+    "Cover 6": [],
+    "2-Man": []
+  }
+}
