@@ -1,14 +1,35 @@
 {
   "kneel": {
-    "rule_says_kneel": 3486,
-    "coach_kneeled_then": 0.8430866322432587,
+    "rule_says_kneel": 3727,
+    "coach_kneeled_then": 0.8143278776495841,
     "real_kneels": 4051,
-    "real_kneels_rule_caught": 0.7254998765736855,
+    "real_kneels_rule_caught": 0.7491977289558134,
     "real_kneels_by_mode": {
-      "kneel": 2939,
+      "kneel": 3035,
       "clock": 737,
-      "none": 193,
-      "hurry": 182
+      "none": 174,
+      "hurry": 100,
+      "kick_now": 3,
+      "hail": 2
+    }
+  },
+  "kick_now": {
+    "plays": 704,
+    "coaches_did_it": 0.8465909090909091,
+    "what_coaches_did": {
+      "field_goal": 0.847,
+      "pass": 0.125,
+      "run": 0.024,
+      "qb_kneel": 0.004
+    }
+  },
+  "hail": {
+    "plays": 546,
+    "coaches_did_it": 0.9157509157509157,
+    "what_coaches_did": {
+      "pass": 0.916,
+      "run": 0.081,
+      "qb_kneel": 0.004
     }
   },
   "clock": {
@@ -38,36 +59,29 @@
     }
   },
   "hurry": {
-    "plays": 34823,
-    "coaches_call_it": 0.8212388364012291,
-    "wpa_run": 0.002187937939079575,
-    "wpa_pass": -0.0013207364106025358,
+    "plays": 34057,
+    "coaches_call_it": 0.8197140088674869,
+    "wpa_run": 0.0026641362028689787,
+    "wpa_pass": -0.00048028147372106,
     "by_down": {
       "1": {
-        "runs": 2862,
-        "passes": 12600,
-        "wpa_run": 0.0018,
-        "wpa_pass": -0.0007
+        "runs": 2831,
+        "passes": 12305,
+        "wpa_run": 0.0024,
+        "wpa_pass": 0.0001
       },
       "2": {
-        "runs": 2068,
-        "passes": 9941,
-        "wpa_run": 0.0015,
-        "wpa_pass": -0.0015
+        "runs": 2034,
+        "passes": 9707,
+        "wpa_run": 0.002,
+        "wpa_pass": -0.0007
       },
       "3": {
-        "runs": 1295,
-        "passes": 6057,
-        "wpa_run": 0.0041,
-        "wpa_pass": -0.0025
+        "runs": 1275,
+        "passes": 5905,
+        "wpa_run": 0.0043,
+        "wpa_pass": -0.0014
       }
     }
-  },
-  "kick": {
-    "plays": 0,
-    "coaches_call_it": NaN,
-    "wpa_run": NaN,
-    "wpa_pass": NaN,
-    "by_down": {}
   }
 }

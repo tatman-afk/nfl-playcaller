@@ -376,6 +376,12 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
     real = sheet[sheet.realistic]
     top = real.iloc[0]
     plan = sheet.attrs.get("clock")
+    if plan and plan["mode"] == "kick_now":
+        stats = (stat("Distance", f"{plan['fg_distance']} yds", "field goal") + stat("Make chance", f"{plan['fg_make']:.0%}", "this kicker's range and conditions")
+                 + stat("Clock", kw.get("clock", ""), "left") + stat("Win chance now", f"{sheet.attrs['wp']:.1%}", "before the snap"))
+        return (f'<div class="pc-card pc-black pc-anim"><div class="pc-eyebrow"><span class="dot"></span>{e(eyebrow)}</div>'
+                f'<div class="pc-call">Field goal</div><div class="pc-sub">{e(plan["reason"])}</div>'
+                f'<div class="pc-stats two">{stats}</div></div>')
     if plan and plan["mode"] == "kneel":
         from clock import seconds
         s, to = seconds(kw.get("clock", "15:00")), kw.get("opp_timeouts", 3)

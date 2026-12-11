@@ -17,7 +17,7 @@ every model is tested on a season it never saw.
 | 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
 | Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.01** (95% CI 0.83 to 1.18), and the model's edge over an average call has slope 0.99 (0.73 to 1.23). One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
 | Late game? | Ranking by win probability: +0.05% win chance per play (95% CI +0.01 to +0.09). The doubly robust estimate's interval (−0.002 to +0.086) just reaches zero, so this one is suggestive. |
-| Late-game clock? | Kneels when the clock can be run out (coaches knelt 84% of the time the rule fires) and always runs when protecting a lead in the last 5:00, which beat passing in win chance on every down in 2016–25. |
+| Late-game clock? | Kneels when the clock can be run out (coaches knelt 81% of the time the rule fires), kicks or throws to the end zone on the last play (85% / 92% agreement) and always runs when protecting a lead in the last 5:00, which beat passing in win chance on every down in 2016–25. |
 | Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
 | Referees? | Holding and roughing rates are stable by crew; pass interference isn't. Even a flag-happy crew moves a pass play's flag chance only from about 3.3% to 3.7%. |
 
@@ -148,9 +148,13 @@ against every 2016–25 regular-season play in the 2nd and 4th quarters ([src/va
 
 | Rule | When | Check on 2016–25 |
 |---|---|---|
-| **Kneel down** | Leading late and kneels run out the clock, counting the defense's timeouts and the two-minute warning; tied or down 1–2 inside the 25 when kneels run the clock to the final seconds, then a timeout and the winning kick (how PIT beat HOU 13–10 this month); or 20 seconds or less before the half at your own 30 or deeper | When the rule says kneel, coaches knelt **84%** of the time |
+| **Kneel down** | Leading late and kneels run out the clock, counting the defense's timeouts and the two-minute warning; tied or down 1–2 inside the 25 when kneels run the clock to the final seconds, then a timeout and the winning kick (how PIT beat HOU 13–10 this month); or 20 seconds or less before the half at your own 30 or deeper | When the rule says kneel, coaches knelt **81%** of the time |
+| **Last play: kick or throw to the end zone** | 7 seconds or less on 1st–3rd down: a field goal now if it ties or wins (or before the half), else a throw into the end zone, else kneel | Coaches kicked **85%** of the time the rule says kick, and threw **92%** of the time it says throw |
 | **Run the clock** | Leading in the last 5:00 | Runs added more win chance than passes on every down (+0.0015 vs -0.0028 on 3rd down). Coaches ran 77%. |
 | **Two-minute drill** | Trailing in the last 2:00 (or no timeouts in the last 4:00, or down 9+ in the last 5:00), or before the half | No random draw: the mix's top play, nearly always a pass. Runs aren't ruled out, because they didn't do worse than passes here (+0.0021 vs -0.0013 WPA), likely against soft defenses. |
+
+Deep-throw advice is also turned off inside your own 5: the depth model learns from thrown balls only, so it
+can't see the safety risk of a long drop from your own end zone.
 
 **Tested and dropped:** kneeling when tied at the end of regulation (coaches did it 28% of the time), and
 running the clock down before a tying or winning field goal (passes did better in 468 plays). Runs vs

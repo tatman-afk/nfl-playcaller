@@ -58,8 +58,9 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
             d = {dp: M["depth"].predict(prep(row.assign(concept=c, pass_depth=dp),
                                              FEATURES + ["concept", "pass_depth"], M["cats"]))[0]
                  for dp in ("short", "deep")}
-            # Deep = 20+ air yards; inside the 25 there isn't room, so don't suggest it.
-            r["throw"] = "deep" if d["deep"] > d["short"] and yardline >= 25 else "short"
+            # Deep = 20+ air yards; inside the 25 there isn't room, so don't suggest it. Inside your own 5
+            # a deep drop risks a safety, which the depth model can't see (it learns from thrown balls only).
+            r["throw"] = "deep" if d["deep"] > d["short"] and 25 <= yardline <= 95 else "short"
         rows.append(r)
     sheet = pd.DataFrame(rows)
     sheet["realistic"] = sheet.called_here >= MIN_TENDENCY
@@ -76,12 +77,15 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
     # Late in a half the clock comes first (src/clock.py): kneel, run the clock, or in a two-minute
     # drill take the mix's top play instead of a random draw.
     plan = clock_plan(down, togo, yardline, **kw)
-    if plan and plan["mode"] == "kneel":
+    if plan and plan["mode"] == "kick_now":
+        f4 = fourth_down(4, togo, yardline, rank_by=rank_by, **kw)
+        plan.update(fg_make=f4["fg_make"], fg_distance=f4["fg_distance"])
+    if plan and plan["mode"] in ("kneel", "kick_now"):
         sheet["mix"] = 0.0
-        sheet = pd.concat([pd.DataFrame([dict(play="Kneel down", epa=np.nan, win=np.nan, score=np.nan, flag=0.0,
+        sheet = pd.concat([pd.DataFrame([dict(play=plan["title"], epa=np.nan, win=np.nan, score=np.nan, flag=0.0,
                                               motion="no", motion_gain=0.0, called_here=np.nan, similar=0,
                                               realistic=True, mix=1.0)]), sheet], ignore_index=True)
-        pick = "Kneel down"
+        pick = plan["title"]
     elif plan and plan["mode"] == "clock":
         # Clock runs: coaches run late with a lead far more than the play-type model (2022-25 charting)
         # expects, e.g. 46% on 3rd & 7+, so don't require runs to be "realistic" by that model.
@@ -90,6 +94,9 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
         sheet["mix"] = w / w.sum()
         pick = sheet.play[sheet.mix.idxmax()]
         sheet.loc[ok, "realistic"] = True
+    elif plan and plan["mode"] == "hail":
+        pick = "Dropback pass"
+        sheet.loc[sheet.play == pick, ["throw", "realistic"]] = ["deep", True]
     elif plan and plan["mode"] == "hurry":
         pick = pool.play.values[pool.mix.values.argmax()]      # no random draw with the clock running
     sheet["pick"] = sheet.play == pick
@@ -236,7 +243,8 @@ def show_fourth(f):
 def no_kill_reason(k):
     if k.get("clock"):
         c = k["clock"]
-        return {"kneel": "No kill: just kneel.",
+        return {"kneel": "No kill: just kneel.", "kick_now": "No kill: kick it.",
+                "hail": "No kill: one play, into the end zone.",
                 "clock": f"No kill: the clock comes first, so stay with {k['best_single']} whatever the box shows.",
                 "hurry": f"No kill: checking to a run would keep the clock running, so stay with {k['best_single']}."
                 }[c["mode"]]

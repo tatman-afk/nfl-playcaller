@@ -307,6 +307,7 @@ The top call is drawn from that mix, the same way a coordinator mixes calls to s
   timeouts; or in the last 20 seconds of the half at your own 30 or deeper.
 - **Run the clock** when leading in the last 5:00. Runs beat passes in win chance there on every down in 2016–25.
 - **Two-minute drill** when racing the clock: no random draw, the mix's top play (nearly always a pass).
+- **Last play** (7 seconds or less): a field goal now if it ties or wins, else a throw into the end zone.
 - Checked against every 2016–25 2nd- and 4th-quarter play ([src/validate_clock.py](src/validate_clock.py)).
 
 #### Honest limits

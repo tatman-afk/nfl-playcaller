@@ -18,7 +18,7 @@ COLS = ["season", "season_type", "qtr", "down", "ydstogo", "yardline_100", "scor
 def main():
     d = pd.read_parquet("data/pbp.parquet", columns=COLS)
     d = d[(d.season.between(2016, 2025)) & (d.season_type == "REG") & d.qtr.isin([2, 4]) & d.down.notna()
-          & d.play_type.isin(["run", "pass", "qb_kneel"]) & d.quarter_seconds_remaining.notna()].copy()
+          & d.play_type.isin(["run", "pass", "qb_kneel", "field_goal"]) & d.quarter_seconds_remaining.notna()].copy()
     d = d[(d.quarter_seconds_remaining <= 330)]
     modes = []
     for r in d.itertuples():
@@ -28,12 +28,17 @@ def main():
         modes.append(p["mode"] if p else "none")
     d["rule"] = modes
     rep = {}
+    d = d[(d.play_type != "field_goal") | (d.rule == "kick_now")]
     k = d[d.rule == "kneel"]
     real_k = d[d.play_type == "qb_kneel"]
     rep["kneel"] = dict(rule_says_kneel=int(len(k)), coach_kneeled_then=float((k.play_type == "qb_kneel").mean()),
                         real_kneels=int(len(real_k)), real_kneels_rule_caught=float((real_k.rule == "kneel").mean()),
                         real_kneels_by_mode=real_k["rule"].value_counts().to_dict())
-    for m, want in (("clock", "run"), ("hurry", "pass"), ("kick", "run")):
+    for m, want in (("kick_now", "field_goal"), ("hail", "pass")):
+        x = d[(d["rule"] == m) & (d.down <= 3)]
+        rep[m] = dict(plays=int(len(x)), coaches_did_it=float((x.play_type == want).mean()),
+                      what_coaches_did=x.play_type.value_counts(normalize=True).round(3).to_dict())
+    for m, want in (("clock", "run"), ("hurry", "pass")):
         x = d[(d["rule"] == m) & d.play_type.isin(["run", "pass"])]
         by = x.groupby(["down", "play_type"]).wpa.agg(["size", "mean"]).unstack()
         rep[m] = dict(plays=int(len(x)), coaches_call_it=float((x.play_type == want).mean()),

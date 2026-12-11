@@ -17,6 +17,9 @@ come up "pass" while protecting a lead. These rules come first. Each was checked
   kneel   Also: tied or down 1-2 inside the 25 with a timeout left, when kneels on the remaining
           downs before 4th run the clock to the final seconds: kneel, then kick as time expires.
 
+  last    7 seconds or less on 1st-3rd down: field goal now if it ties or wins (or before the half),
+          else throw to the end zone, else kneel.
+
 Tested and dropped: kneeling when tied at the end of regulation (coaches did it 28% of the time) and
 forcing runs to set up a late field goal when kneels can't run the clock out (passes did better in 468 plays).
 
@@ -79,6 +82,23 @@ def clock_plan(down, togo, yardline, score_diff=0, qtr=1, clock="15:00", timeout
                     reason=f"Victory formation. With {left} left and the defense holding {tos}, "
                            f"{n} kneel{'s' if n != 1 else ''} run{'' if n != 1 else 's'} out the clock. "
                            "Any other play risks a fumble for nothing.")
+    # Last play of the half (7 seconds or less) on 1st-3rd down: kick now if a field goal helps,
+    # else throw to the end zone, or kneel if there's nothing to gain. 2016-25: inside the opponent's
+    # 37 coaches kicked 71% of the time before the half and 73% when tied or down 1-3 late.
+    if s <= 7 and down <= 3 and (qtr == 2 or late):
+        if yardline + 18 <= 55 and (qtr == 2 or -3 <= lead <= 0):
+            return dict(mode="kick_now", title="Field goal",
+                        reason=f"{left} left: no time for another play. Kick the {yardline + 18}-yard field goal now"
+                               + (" to " + ("win." if lead > -3 else "tie.") if late else "."))
+        if (late and lead < 0) or (late and lead == 0 and yardline <= 50) or (qtr == 2 and yardline <= 55):
+            return dict(mode="hail", title="Throw to the end zone",
+                        reason=f"{left} left, " + (f"down {-lead}, so a field goal doesn't help"
+                                                   if lead < -3 and yardline + 18 <= 55 else "out of field-goal range")
+                               + ": one shot. Throw it into the end zone.")
+        if qtr == 2 or (late and lead == 0):
+            return dict(mode="kneel", title="Kneel down",
+                        reason=f"{left} left, too far to score: kneel and " + ("go to the locker room." if qtr == 2 else
+                                                                               "take it to overtime."))
     # Tied or down 1-2 in easy field-goal range: kneel the clock down to the last seconds, call
     # timeout, and kick to win as time expires.
     if (late and -2 <= lead <= 0 and yardline <= 25 and down <= 3 and timeouts >= 1
@@ -86,7 +106,7 @@ def clock_plan(down, togo, yardline, score_diff=0, qtr=1, clock="15:00", timeout
         n = _kneel_out(s, down, opp_timeouts, qtr if qtr == 4 else 0, last_down=3, then_kick=True)
         return dict(mode="kneel", title="Kneel down", kneels=n,
                     reason=f"Kneel, then kick. {n} kneel{'s' if n != 1 else ''} and the defense is out of timeouts, so the "
-                           f"clock runs down to the final seconds. Call timeout and kick a {yardline + 17}-yard field goal to "
+                           f"clock runs down to the final seconds. Call timeout and kick a {yardline + 18}-yard field goal to "
                            "win with no time left for them.")
     if qtr == 2 and s <= 20 and yardline >= 70:
         return dict(mode="kneel", title="Kneel down",
