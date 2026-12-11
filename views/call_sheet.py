@@ -301,6 +301,14 @@ Coaches' mix for this spot, tilted toward plays the outcome model rates higher. 
 by off-policy evaluation on real 2024 results and checked on 2025 ([src/tune_mix.py](src/tune_mix.py)).
 The top call is drawn from that mix, the same way a coordinator mixes calls to stay unpredictable.
 
+#### The clock comes first late in halves
+- **Kneel down** when leading and kneels run out the clock (counting the defense's timeouts and the
+  two-minute warning); to run the clock down for a winning field goal when the defense is out of
+  timeouts; or in the last 20 seconds of the half at your own 30 or deeper.
+- **Run the clock** when leading in the last 5:00. Runs beat passes in win chance there on every down in 2016–25.
+- **Two-minute drill** when racing the clock: no random draw, the mix's top play (nearly always a pass).
+- Checked against every 2016–25 2nd- and 4th-quarter play ([src/validate_clock.py](src/validate_clock.py)).
+
 #### Honest limits
 - It learns only from calls coaches chose to make (selection bias). The call mix stays close to what
   coaches do for that reason.

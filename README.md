@@ -17,6 +17,7 @@ every model is tested on a season it never saw.
 | 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
 | Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.01** (95% CI 0.83 to 1.18), and the model's edge over an average call has slope 0.99 (0.73 to 1.23). One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
 | Late game? | Ranking by win probability: +0.05% win chance per play (95% CI +0.01 to +0.09). The doubly robust estimate's interval (−0.002 to +0.086) just reaches zero, so this one is suggestive. |
+| Late-game clock? | Kneels when the clock can be run out (coaches knelt 84% of the time the rule fires) and always runs when protecting a lead in the last 5:00, which beat passing in win chance on every down in 2016–25. |
 | Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
 | Referees? | Holding and roughing rates are stable by crew; pass interference isn't. Even a flag-happy crew moves a pass play's flag chance only from about 3.3% to 3.7%. |
 
@@ -139,6 +140,21 @@ on. You can switch the ranking either way.
   within noise). An earlier version of the model scored 0.022 vs 0.013, also within noise. Win
   probability is used late because it's the right goal and it accounts for the clock, not because one
   season proves it ranks better. Proving that would take more seasons of data.
+
+## Late game: clock management ([src/clock.py](src/clock.py))
+The play-type models never saw a kneel-down (it isn't a play type), and late in a game the call drawn
+from the mix could come up "pass" while protecting a lead. So clock rules come first. Each one was checked
+against every 2016–25 regular-season play in the 2nd and 4th quarters ([src/validate_clock.py](src/validate_clock.py)):
+
+| Rule | When | Check on 2016–25 |
+|---|---|---|
+| **Kneel down** | Leading late and kneels run out the clock, counting the defense's timeouts and the two-minute warning; tied or down 1–2 inside the 25 when kneels run the clock to the final seconds, then a timeout and the winning kick (how PIT beat HOU 13–10 this month); or 20 seconds or less before the half at your own 30 or deeper | When the rule says kneel, coaches knelt **84%** of the time |
+| **Run the clock** | Leading in the last 5:00 | Runs added more win chance than passes on every down (+0.0015 vs -0.0028 on 3rd down). Coaches ran 77%. |
+| **Two-minute drill** | Trailing in the last 2:00 (or no timeouts in the last 4:00, or down 9+ in the last 5:00), or before the half | No random draw: the mix's top play, nearly always a pass. Runs aren't ruled out, because they didn't do worse than passes here (+0.0021 vs -0.0013 WPA), likely against soft defenses. |
+
+**Tested and dropped:** kneeling when tied at the end of regulation (coaches did it 28% of the time), and
+running the clock down before a tying or winning field goal (passes did better in 468 plays). Runs vs
+passes here are what coaches chose, so the same selection-bias caveat applies.
 
 ## Players on the field and referee crews
 **Players** ([src/players.py](src/players.py)). Every play lists the 22 players on the field. Each
@@ -358,6 +374,7 @@ PYTHONPATH=src .venv/bin/python src/train_fourth.py    # 4th down
 PYTHONPATH=src .venv/bin/python src/tune_mix.py         # call mix (off-policy evaluation)
 PYTHONPATH=src .venv/bin/python src/train_coverage.py    # defense scouting
 PYTHONPATH=src .venv/bin/python src/uncertainty.py      # confidence intervals + calibration
+PYTHONPATH=src .venv/bin/python src/validate_clock.py   # late-game clock rules vs 2016-25 games
 PYTHONPATH=src .venv/bin/python src/make_app_data.py   # slim data the dashboard reads
 PYTHONPATH=src .venv/bin/python src/playbook.py --down 3 --togo 10 --yardline 55
 ```

@@ -1,0 +1,73 @@
+{
+  "kneel": {
+    "rule_says_kneel": 3486,
+    "coach_kneeled_then": 0.8430866322432587,
+    "real_kneels": 4051,
+    "real_kneels_rule_caught": 0.7254998765736855,
+    "real_kneels_by_mode": {
+      "kneel": 2939,
+      "clock": 737,
+      "none": 193,
+      "hurry": 182
+    }
+  },
+  "clock": {
+    "plays": 10253,
+    "coaches_call_it": 0.7721642446113333,
+    "wpa_run": 0.002815980774720372,
+    "wpa_pass": -0.00032061306425754273,
+    "by_down": {
+      "1": {
+        "runs": 3413,
+        "passes": 295,
+        "wpa_run": 0.0017,
+        "wpa_pass": -0.0002
+      },
+      "2": {
+        "runs": 2862,
+        "passes": 754,
+        "wpa_run": 0.0049,
+        "wpa_pass": 0.0038
+      },
+      "3": {
+        "runs": 1642,
+        "passes": 1287,
+        "wpa_run": 0.0015,
+        "wpa_pass": -0.0028
+      }
+    }
+  },
+  "hurry": {
+    "plays": 34823,
+    "coaches_call_it": 0.8212388364012291,
+    "wpa_run": 0.002187937939079575,
+    "wpa_pass": -0.0013207364106025358,
+    "by_down": {
+      "1": {
+        "runs": 2862,
+        "passes": 12600,
+        "wpa_run": 0.0018,
+        "wpa_pass": -0.0007
+      },
+      "2": {
+        "runs": 2068,
+        "passes": 9941,
+        "wpa_run": 0.0015,
+        "wpa_pass": -0.0015
+      },
+      "3": {
+        "runs": 1295,
+        "passes": 6057,
+        "wpa_run": 0.0041,
+        "wpa_pass": -0.0025
+      }
+    }
+  },
+  "kick": {
+    "plays": 0,
+    "coaches_call_it": NaN,
+    "wpa_run": NaN,
+    "wpa_pass": NaN,
+    "by_down": {}
+  }
+}

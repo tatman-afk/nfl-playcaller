@@ -375,6 +375,17 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
     fmt = (lambda v: f"{v:+.2f}% win chance") if by_win else (lambda v: f"{v:+.2f} pts")
     real = sheet[sheet.realistic]
     top = real.iloc[0]
+    plan = sheet.attrs.get("clock")
+    if plan and plan["mode"] == "kneel":
+        from clock import seconds
+        s, to = seconds(kw.get("clock", "15:00")), kw.get("opp_timeouts", 3)
+        n = plan.get("kneels")
+        stats = (stat("Kneels needed", str(n) if n else "1–3", "to run out the clock" if n else "unless they burn timeouts") + stat("Clock", f"{s // 60}:{s % 60:02d}", "left")
+                 + stat("Their timeouts", str(to), "each one stops the clock once")
+                 + stat("Win chance now", f"{sheet.attrs['wp']:.1%}", "before the snap"))
+        return (f'<div class="pc-card pc-black pc-anim"><div class="pc-eyebrow"><span class="dot"></span>{e(eyebrow)}</div>'
+                f'<div class="pc-call">Kneel down</div><div class="pc-sub">{e(plan["reason"])}</div>'
+                f'<div class="pc-stats two">{stats}</div></div>')
     depth = f' <span class="depth">look {e(top.throw)}</span>' if isinstance(top.get("throw"), str) else ""
     sub = [f"Call it {top.mix:.0%} of the time here (coaches: {top.called_here:.0%})",
            f"worth {fmt(top.score)} per play" + (" (late game, so judged by win chance)" if by_win else "")]
@@ -384,6 +395,9 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
     else:
         sub.append(f"draws a defensive flag {top.flag:.1%} of the time")
     notes = []
+    if plan:
+        sub[0] = f"{plan['title']} (coaches call {top.play} {top.called_here:.0%} of the time here)"
+        notes.append(plan["reason"])
     if sheet.attrs["decided"]:
         notes.append("This game is mostly decided, so no call moves the win chance much.")
     if top.similar < 150:

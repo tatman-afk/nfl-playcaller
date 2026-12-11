@@ -8,6 +8,7 @@ import pickle
 import numpy as np
 import pandas as pd
 
+from clock import clock_plan
 from concepts import CONCEPTS
 from features import FEATURES
 from recommend import situation_row
@@ -72,11 +73,31 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
     rng = np.random.default_rng(_seed(down, togo, yardline, rank_by,
                                       sorted(((k, v) for k, v in kw.items() if k != "box"), key=str)))
     pick = rng.choice(pool.play.values, p=(pool.mix / pool.mix.sum()).values)
+    # Late in a half the clock comes first (src/clock.py): kneel, run the clock, or in a two-minute
+    # drill take the mix's top play instead of a random draw.
+    plan = clock_plan(down, togo, yardline, **kw)
+    if plan and plan["mode"] == "kneel":
+        sheet["mix"] = 0.0
+        sheet = pd.concat([pd.DataFrame([dict(play="Kneel down", epa=np.nan, win=np.nan, score=np.nan, flag=0.0,
+                                              motion="no", motion_gain=0.0, called_here=np.nan, similar=0,
+                                              realistic=True, mix=1.0)]), sheet], ignore_index=True)
+        pick = "Kneel down"
+    elif plan and plan["mode"] == "clock":
+        # Clock runs: coaches run late with a lead far more than the play-type model (2022-25 charting)
+        # expects, e.g. 46% on 3rd & 7+, so don't require runs to be "realistic" by that model.
+        ok = sheet.play.isin(["Inside run", "Outside run"] + (["QB sneak"] if togo <= 1 else []))
+        w = np.where(ok, sheet.called_here.clip(lower=1e-3) * np.exp(beta * (sheet.score - sheet.score[ok].max())), 0.0)
+        sheet["mix"] = w / w.sum()
+        pick = sheet.play[sheet.mix.idxmax()]
+        sheet.loc[ok, "realistic"] = True
+    elif plan and plan["mode"] == "hurry":
+        pick = pool.play.values[pool.mix.values.argmax()]      # no random draw with the clock running
     sheet["pick"] = sheet.play == pick
     sheet = sheet.sort_values(["pick", "realistic", "mix"], ascending=False).reset_index(drop=True)
+    sheet.attrs["clock"] = plan
     is_run = sheet.play.isin(["QB sneak", "Inside run", "Outside run"])
     sheet.attrs["run_share"] = float(sheet.mix[is_run].sum())
-    sheet.attrs["coaches_run_share"] = float(sheet.called_here[is_run].sum() / sheet.called_here.sum())
+    sheet.attrs["coaches_run_share"] = float(sheet.called_here[is_run].sum() / sheet.called_here.sum(skipna=True))
     sheet.attrs["rank_by"] = rank_by
     sheet.attrs["wp"] = wp_now
     sheet.attrs["decided"] = wp_now > 0.97 or wp_now < 0.03  # no call moves the needle much
@@ -101,6 +122,13 @@ def kill_pairs(down, togo, yardline, rank_by="auto", top=3, **kw):
     from train_box import BOX_FEATURES, BOX_LOOKS
     kw = {k: v for k, v in kw.items() if k != "box"}          # we vary the box ourselves
     sheet = call_sheet(down, togo, yardline, rank_by=rank_by, **kw)
+    plan = sheet.attrs.get("clock")
+    if plan:   # the clock decides run vs pass, so a box-based check would work against it
+        real = sheet[sheet.realistic]
+        return dict(pairs=[], any_flip=False, run_kill=None, always=None, runs_realistic=True, passes_realistic=True,
+                    looks={}, rank_by=sheet.attrs["rank_by"], best_single=real.play.iloc[0],
+                    best_single_value=float(real.score.iloc[0]) if pd.notna(real.score.iloc[0]) else 0.0,
+                    pass_edge_by_look={}, clock=plan)
     row = pd.DataFrame([situation_row(down, togo, yardline, **kw)])
     looks = list(BOX_LOOKS)
     p_look = BOX["model"].predict_proba(prep(row, BOX_FEATURES, BOX["cats"]))[0]
@@ -206,6 +234,12 @@ def show_fourth(f):
 
 
 def no_kill_reason(k):
+    if k.get("clock"):
+        c = k["clock"]
+        return {"kneel": "No kill: just kneel.",
+                "clock": f"No kill: the clock comes first, so stay with {k['best_single']} whatever the box shows.",
+                "hurry": f"No kill: checking to a run would keep the clock running, so stay with {k['best_single']}."
+                }[c["mode"]]
     if not k["runs_realistic"]:
         return f"No kill needed: teams almost never run here, so stay with {k['best_single']}."
     if not k["passes_realistic"]:

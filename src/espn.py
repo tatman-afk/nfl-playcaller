@@ -143,11 +143,26 @@ def replay(event_id):
     t = {c["team"]["id"]: dict(abbr=_team(c["team"]["abbreviation"]) or c["team"]["abbreviation"],
                                side=c["homeAway"]) for c in comp["competitors"]}
     snaps = []
+    # Timeouts left: ESPN logs "Timeout #2 by HST at 01:52." (league codes, e.g. HST = HOU). Each team
+    # gets 3 per half and 2 in overtime.
+    code = {"HST": "HOU", "BLT": "BAL", "CLV": "CLE", "ARZ": "ARI", "SL": "LA", "SD": "LAC", "OAK": "LV"}
+    abbr_key = {v["abbr"]: k for k, v in t.items()}
+    used, period = {k: 0 for k in t}, 1
     for dr in (d.get("drives") or {}).get("previous", []):
         for p in dr.get("plays", []):
             s = p.get("start") or {}
             poss = (s.get("team") or {}).get("id")
             kind = (p.get("type") or {}).get("text", "")
+            per = (p.get("period") or {}).get("number") or period
+            if per != period and per in (3, 5):
+                used = {k: 0 for k in t}
+            period = per
+            m = re.search(r"Timeout #(\d) by ([A-Z]+)", p.get("text", ""))
+            if m:
+                k = abbr_key.get(_team(code.get(m.group(2), m.group(2))) or code.get(m.group(2), m.group(2)))
+                if k:
+                    used[k] = int(m.group(1))
+                continue
             if (not poss or not s.get("down") or not s.get("yardsToEndzone", 1)
                     or any(k in kind for k in ("Timeout", "End", "Kickoff", "Two-minute", "Two minute"))):
                 continue
@@ -159,6 +174,9 @@ def replay(event_id):
             g = _situation(s, poss, tt, (p.get("period") or {}).get("number"),
                            (p.get("clock") or {}).get("displayValue"))
             if g:
+                cap = 2 if period >= 5 else 3
+                opp = next(k for k in t if k != poss)
+                g.update(timeouts=max(cap - used[poss], 0), opp_timeouts=max(cap - used[opp], 0))
                 g["play"] = p.get("text", "")
                 g["referee"] = ref
                 g["_score"] = (away, home)
