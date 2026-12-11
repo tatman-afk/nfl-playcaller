@@ -5,7 +5,7 @@ types, decides go / punt / kick on 4th down, pairs each call with an audible aga
 and scouts the defense. It's trained on nflverse play-by-play, charting and participation data, and
 every model is tested on a season it never saw.
 
-**Live app:** *link coming once deployed* · Built with Python, LightGBM, Streamlit and ESPN's public game feed.
+**Live app: [nflplaycaller.streamlit.app](https://nflplaycaller.streamlit.app/)** (it may take ~30 seconds to wake up) · Built with Python, LightGBM, Streamlit and ESPN's public game feed.
 
 ![Live page during MIN @ NE: the scorebug, the call mix, the best play and a scouting card](assets/shot_live.png)
 

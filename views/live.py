@@ -1,5 +1,7 @@
 """Live page: follow a game (ESPN's live feed, or screen share as a backup) and get the call automatically."""
-import time
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
@@ -108,7 +110,7 @@ def _finished():
 
 @st.cache_data(ttl=4, show_spinner=False)
 def _live(event_id):
-    return espn.live(event_id), time.strftime("%-I:%M:%S %p")
+    return espn.live(event_id), datetime.now(ZoneInfo("America/New_York")).strftime("%-I:%M:%S %p ET")
 
 
 @st.cache_data(ttl=600, show_spinner=False)
