@@ -18,7 +18,7 @@ st.html('<div class="pc-section" style="margin-top:4px;font-size:20px">Live</div
         'on its own every snap. Everything is read in your browser; only the scorebug text reaches the model.</div>')
 
 
-def show_call(text, my_team, spot_fallback):
+def show_call(text, my_team, opp, spot_fallback, score_fallback):
     """Parse scorebug text and render the situation plus the call."""
     if my_team != "Read it from the scorebug" and "ball" not in text.lower():
         text = "\n§\n".join(f"{t}  ball: {my_team}" for t in text.split("§"))
@@ -31,10 +31,18 @@ def show_call(text, my_team, spot_fallback):
     notes = []
     if "ball spot" in g["missing"]:
         g["yardline_100"] = st.session_state.get("live_last_spot", 100 - spot_fallback)
-        notes.append("ball spot (using the last one read, or the fallback below)")
+        if g.get("goal_to_go"):   # "& goal" means inside the 10 even if the spot isn't shown
+            g["yardline_100"] = min(g["yardline_100"], 10)
+            g["togo"] = g["yardline_100"]
+        notes.append("ball spot (using the last one read, or the fallback in Settings)")
     else:
         st.session_state["live_last_spot"] = g["yardline_100"]
-    notes += [m for m in g["missing"] if m != "ball spot"]
+    if "score" in g["missing"] and my_team != "Read it from the scorebug":
+        # Logo scorebugs show no team letters, so use the teams and score from Settings
+        g.update(offense=my_team, defense=opp if opp != "Not set" else None, score_diff=score_fallback)
+        notes.append("score (using Settings)")
+    notes += [m for m in g["missing"] if m not in ("ball spot", "score")
+              or (m == "score" and my_team == "Read it from the scorebug")]
     lk = dict(down=g["down"], togo=int(min(g["togo"], g["yardline_100"])), yardline=int(g["yardline_100"]),
               score_diff=g.get("score_diff", 0), qtr=g.get("qtr", 1), clock=g.get("clock", "15:00"),
               offense=g.get("offense"), defense=g.get("defense"))
@@ -68,6 +76,11 @@ def live():
             my_team = st.selectbox("Team with the ball", ["Read it from the scorebug"] + teams(),
                                    help="Most scorebugs mark possession with an icon the reader can't see. "
                                         "Pick your team so it always knows who's on offense.")
+            opp = st.selectbox("Opponent", ["Not set"] + teams(),
+                               help="For scorebugs that show team logos instead of letters.")
+            score_fallback = st.number_input("Score if it can't be read (you − them)", -60, 60, 0,
+                                             help="Used when the scorebug shows logos, so scores can't be "
+                                                  "matched to teams.")
             spot_fallback = st.slider("Ball on, if the scorebug doesn't show it (yards from your goal line)", 1, 99, 50)
         with st.expander("No game on? Type a scorebug instead"):
             ex = st.pills("Examples", list(EXAMPLES), key="live_example")
@@ -82,7 +95,7 @@ def live():
                     '2. Drag a box around the scorebug.<br>3. Start auto-read. The call shows up here and updates '
                     'with every snap.</div></div>')
             return
-        show_call(src, my_team, spot_fallback)
+        show_call(src, my_team, opp, spot_fallback, score_fallback)
 
 
 live()

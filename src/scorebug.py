@@ -36,8 +36,11 @@ def parse(text: str) -> dict:
     s = re.sub(r"[_+*~=|\\]", " ", s)   # stray OCR marks ("KC_ +17")
     out, missing = {}, []
 
-    # Down & distance: "3rd & 7", "4th and goal", "1ST & 10"
-    m = re.search(r"\b(1st|2nd|3rd|4th)\s*(?:&|and)\s*(goal|gl|inches|\d{1,2})\b", s, re.I)
+    # Down & distance: "3rd & 7", "4th and goal", "1ST & 10". OCR often turns the small "&" into
+    # 2/8/s/a/e ("1sT 2 GOAL"), so accept those too, but only when spaced out or before "goal".
+    m = (re.search(r"\b(1st|2nd|3rd|4th)\s*(?:&|and)\s*(goal|gl|inches|\d{1,2})\b", s, re.I)
+         or re.search(r"\b(1st|2nd|3rd|4th)\s*[28sSaAeE]?\s*(goal|gl)\b", s, re.I)
+         or re.search(r"\b(1st|2nd|3rd|4th)\s+[28sSaAeE]\s+(\d{1,2})\b", s, re.I))
     if m:
         out["down"] = ORD[m.group(1).lower()]
         d = m.group(2).lower()
@@ -49,7 +52,9 @@ def parse(text: str) -> dict:
     # Quarter "Q4" / "4th qtr" / "4th 1:12" / "OT", then the clock "3:00"
     m = (re.search(r"\b(?:Q|qtr\.?\s*)([1-4])\b", s, re.I)
          or re.search(r"\b([1-4])(?:st|nd|rd|th)\s*(?:qtr|quarter|q)\b", s, re.I)
-         or re.search(r"\b([1-4])(?:st|nd|rd|th)\b(?=\s*\d{1,2}:\d{2})", s, re.I))
+         or re.search(r"\b([1-4])(?:st|nd|rd|th)\b(?=\s*\d{1,2}:\d{2})", s, re.I)
+         or re.search(r"(?<=\d:\d\d)\s*([1-4])(?:st|nd|rd|th)\b", s, re.I)    # "11:14 2ND"
+         or re.search(r"\b([1-4])(?:st|nd|rd|th)\b", s, re.I))   # any ordinal left over is the quarter
     if m:
         out["qtr"] = int(m.group(1))
         s = s[:m.start()] + " " + s[m.end():]
@@ -137,6 +142,7 @@ def parse(text: str) -> dict:
         else:   # "opp" or the defense's side
             out["yardline_100"] = yd
     if out.get("togo") == "goal":
+        out["goal_to_go"] = True
         out["togo"] = out.get("yardline_100", 10)
     if "togo" in out and "yardline_100" in out:
         out["togo"] = max(1, min(out["togo"], out["yardline_100"]))
@@ -157,5 +163,6 @@ if __name__ == "__main__":
               "▶PHI 10 DAL 7 | 2nd Qtr 8:41 | 3rd & 7 at the PHI 28",
               "SF 24-20 SEA · 1st & Goal at the SEA 6 · 4th 1:12 · SF ball",
               "3rd and 4, own 35, Q1 12:30",
-              "DET 3 GB 0 2nd & 10 midfield Q1 9:15 DET ball"]:
+              "DET 3 GB 0 2nd & 10 midfield Q1 9:15 DET ball",
+              "| : ' 1sT 2 GOAL :32\nPe 3 11:14 f= -\n«iY. 2ND IB 20%, >"]:
         print(t, "\n  ->", parse(t))
