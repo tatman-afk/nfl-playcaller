@@ -269,12 +269,12 @@ To refresh everything, run `src/download.py`, `src/features.py` and `src/make_ap
 ## Dashboard
 A Streamlit app ([app.py](app.py)) with a dark, broadcast-style look and two pages picked at the top:
 
-**Call sheet** ([views/call_sheet.py](views/call_sheet.py)): set any situation in the sidebar. You get a
+**Test** ([views/call_sheet.py](views/call_sheet.py)): set any situation in the sidebar. You get a
 TV-style scorebug and field strip, the 4th-down decision (on 4th down), the top call with its supporting
 numbers, call + kill pairs against likely box looks, and every play type ranked. Sub-tabs show the 2025
 backtest and the method.
 
-**Live** ([views/live.py](views/live.py), no sidebar): calls the play automatically, before every snap.
+**Live** ([views/live.py](views/live.py), the front page, no sidebar): calls the play automatically, before every snap.
 
 *ESPN live feed (default).* Pick a game and the page checks ESPN's public scoreboard feed every few
 seconds ([src/espn.py](src/espn.py)). It gets the exact down, distance, yard line, possession, score,
