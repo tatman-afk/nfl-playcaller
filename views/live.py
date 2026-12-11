@@ -18,7 +18,7 @@ st.html('<div class="pc-section" style="margin-top:4px;font-size:20px">Live</div
         'on its own every snap. Everything is read in your browser; only the scorebug text reaches the model.</div>')
 
 
-def show_call(text, my_team, opp, spot_fallback, score_fallback):
+def show_call(text, my_team, opp, score_fallback):
     """Parse scorebug text and render the situation plus the call."""
     if my_team != "Read it from the scorebug" and "ball" not in text.lower():
         text = "\n§\n".join(f"{t}  ball: {my_team}" for t in text.split("§"))
@@ -30,13 +30,18 @@ def show_call(text, my_team, opp, spot_fallback, score_fallback):
         return
     notes = []
     if "ball spot" in g["missing"]:
-        g["yardline_100"] = st.session_state.get("live_last_spot", 100 - spot_fallback)
-        if g.get("goal_to_go"):   # "& goal" means inside the 10 even if the spot isn't shown
-            g["yardline_100"] = min(g["yardline_100"], 10)
+        # Many scorebugs don't show the spot, so ask for it right above the call
+        st.html('<div class="pc-eyebrow" style="margin-bottom:2px">Yard line</div>'
+                '<div class="pc-sub" style="margin:0 0 6px">This scorebug doesn\'t show where the ball is. '
+                'Set it here and update it each play.</div>')
+        a, b = st.columns([1, 1])
+        side = a.segmented_control("Side of the field", ["Own", "Opp"], default="Opp", key="live_side",
+                                   label_visibility="collapsed") or "Opp"
+        yd = b.number_input("Yard line", 1, 50, 10 if g.get("goal_to_go") else 35, key="live_yd",
+                            label_visibility="collapsed")
+        g["yardline_100"] = 50 if yd == 50 else (100 - yd if side == "Own" else yd)
+        if g.get("goal_to_go"):   # "& goal": the distance is the yard line
             g["togo"] = g["yardline_100"]
-        notes.append("ball spot (using the last one read, or the fallback in Settings)")
-    else:
-        st.session_state["live_last_spot"] = g["yardline_100"]
     if "score" in g["missing"] and my_team != "Read it from the scorebug":
         # Logo scorebugs show no team letters, so use the teams and score from Settings
         g.update(offense=my_team, defense=opp if opp != "Not set" else None, score_diff=score_fallback)
@@ -81,7 +86,6 @@ def live():
             score_fallback = st.number_input("Score if it can't be read (you − them)", -60, 60, 0,
                                              help="Used when the scorebug shows logos, so scores can't be "
                                                   "matched to teams.")
-            spot_fallback = st.slider("Ball on, if the scorebug doesn't show it (yards from your goal line)", 1, 99, 50)
         with st.expander("No game on? Type a scorebug instead"):
             ex = st.pills("Examples", list(EXAMPLES), key="live_example")
             typed = st.text_input("Scorebug text", value=EXAMPLES.get(ex, ""), key=f"live_text_{ex}",
@@ -95,7 +99,7 @@ def live():
                     '2. Drag a box around the scorebug.<br>3. Start auto-read. The call shows up here and updates '
                     'with every snap.</div></div>')
             return
-        show_call(src, my_team, opp, spot_fallback, score_fallback)
+        show_call(src, my_team, opp, score_fallback)
 
 
 live()

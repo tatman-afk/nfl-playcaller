@@ -32,11 +32,6 @@ HTML = """
         <option value="3">3 s</option><option value="5">5 s</option></select></label>
     <button id="read" disabled>Start auto-read</button>
   </div>
-  <div class="ocr">
-    <div class="k">What it reads</div>
-    <canvas id="crop"></canvas>
-    <code id="text">Nothing yet</code>
-  </div>
 </div>
 """
 
@@ -70,12 +65,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .every { font-size: 13px; color: #9aa3ad; display: inline-flex; align-items: center; gap: 6px; }
 select { font: inherit; font-size: 13px; background: #1b2129; color: #e7e9ec; border: 1px solid rgba(255,255,255,.14);
   border-radius: 6px; padding: 5px 6px; }
-.ocr { border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 10px 12px; background: #151a21; }
-.ocr .k { font-size: 12px; color: #6b7480; margin-bottom: 6px; }
-#crop { max-width: 100%; max-height: 64px; display: block; border-radius: 4px; margin-bottom: 6px; }
-#crop:not([width]) { display: none; }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: #c9ced4;
-  white-space: pre-wrap; word-break: break-word; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 """
 
@@ -88,7 +77,7 @@ const G = (window.__pcLive = window.__pcLive || { rect: JSON.parse(localStorage.
 export default function (component) {
   const { data, setStateValue, parentElement: root } = component;
   const $ = (id) => root.querySelector("#" + id);
-  const view = $("view"), stage = $("stage"), sel = $("sel"), crop = $("crop");
+  const view = $("view"), stage = $("stage"), sel = $("sel");
   const ctx = view.getContext("2d");
   let raf = 0, timer = 0, busy = false, drag = null;
 
@@ -228,13 +217,12 @@ export default function (component) {
       const w = await worker();
       // Two cleanups (strict and gentle contrast); Python keeps whichever reading parses best.
       const a = prepared(60), b = prepared(32);
-      crop.width = a.width; crop.height = a.height; crop.getContext("2d").drawImage(a, 0, 0);
       const clean = (t) => t.replace(/[ \t]+/g, " ").replace(/\n\s*\n/g, "\n").trim();
       const text = [clean((await w.recognize(a)).data.text), clean((await w.recognize(b)).data.text)]
         .filter(Boolean).join("\n§\n");
-      $("text").textContent = text || "(no text found; try a tighter box)";
       if (text && text !== G.last) { G.last = text; setStateValue("text", text); }
-      status(G.mode === "screen" ? (G.reading ? "Live: reading" : "Screen shared") : "Sample broadcast", G.mode === "screen");
+      if (!text) status("No text found. Try a tighter box around the scorebug", false);
+      else status(G.mode === "screen" ? (G.reading ? "Live: reading" : "Screen shared") : "Sample broadcast", G.mode === "screen");
     } catch (err) {
       status("Text reader failed to load (needs internet)", false); console.error(err);
     } finally { busy = false; }

@@ -249,7 +249,7 @@ Only the text goes to Python, where [src/scorebug.py](src/scorebug.py) parses do
 quarter, clock, score and possession, fixes common OCR slips ("ath" → 4th), and keeps the more complete
 reading. On the sample broadcast it reads every field correctly. Most real scorebugs show possession
 with an icon, so **Settings → Team with the ball** lets you set it. If the scorebug doesn't show the
-ball spot, it uses the last one it read. You can also type a scorebug instead.
+ball spot, a **Yard line** box appears above the call so you can set it each play. You can also type a scorebug instead.
 
 ```bash
 .venv/bin/pip install streamlit altair
