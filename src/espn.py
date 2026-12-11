@@ -124,10 +124,22 @@ def live(event_id):
     return g
 
 
+def _referee(summary):
+    """The game's referee (the crew is filed under the referee's name), or None before kickoff."""
+    offs = (summary.get("gameInfo") or {}).get("officials") or []
+    return next((o.get("displayName") for o in offs
+                 if (o.get("position") or {}).get("displayName") == "Referee"), None)
+
+
+def referee(event_id):
+    return _referee(_get(f"summary?event={event_id}"))
+
+
 def replay(event_id):
     """Every scrimmage snap of a game, in order, each as a situation (for finished games)."""
     d = _get(f"summary?event={event_id}")
     comp = d["header"]["competitions"][0]
+    ref = _referee(d)
     t = {c["team"]["id"]: dict(abbr=_team(c["team"]["abbreviation"]) or c["team"]["abbreviation"],
                                side=c["homeAway"]) for c in comp["competitors"]}
     snaps = []
@@ -148,6 +160,7 @@ def replay(event_id):
                            (p.get("clock") or {}).get("displayValue"))
             if g:
                 g["play"] = p.get("text", "")
+                g["referee"] = ref
                 g["_score"] = (away, home)
                 snaps.append(g)
             elif snaps:

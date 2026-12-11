@@ -7,7 +7,7 @@ import espn
 from capture import live_capture
 from playbook import no_kill_reason
 from scorebug import parse_best as parse_scorebug
-from ui import (hero, details, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
+from ui import (hero, details, referees, field_html, fourth_for, fourth_html, hero_html, kills_for, kills_html, ranked_chart, run_pass_for,
                 scout_for, scout_html,
                 scorebug_html, sheet_for, teams)
 
@@ -60,6 +60,9 @@ def render_call(g, note=None, side=None):
               score_diff=g.get("score_diff", 0), qtr=g.get("qtr", 1), clock=g.get("clock", "15:00"),
               offense=g.get("offense"), defense=g.get("defense"),
               timeouts=g.get("timeouts", 3), opp_timeouts=g.get("opp_timeouts", 3))
+    ref = g.get("referee")
+    if ref in referees():
+        lk["referee"] = ref
     st.html(scorebug_html(lk["offense"], lk["defense"], lk["down"], lk["togo"], lk["yardline"], lk["qtr"],
                           lk["clock"], lk["score_diff"], lk["timeouts"], lk["opp_timeouts"], scores=g.get("scores")))
     st.markdown(field_html(lk["yardline"], lk["togo"], lk["offense"], lk["defense"]), unsafe_allow_html=True)
@@ -83,10 +86,14 @@ def render_call(g, note=None, side=None):
     st.html(kills_html(kk))
     if not kk["pairs"]:
         st.markdown(no_kill_reason(kk))
-    st.caption("Uses each team's current healthy starters and an average referee crew.")
+    crew = (f"{ref}'s referee crew (from ESPN)" if "referee" in lk else
+            f"an average referee crew ({ref}'s crew has no recent history)" if ref else
+            "an average referee crew (ESPN lists the crew once the game starts)")
+    st.caption(f"Uses each team's current healthy starters and {crew}.")
     st.html('<div style="height:8px"></div>')
-    details(sh, None, "ESPN doesn't list the referee crew before the game, so Live uses a league-average crew. "
-                      "Pick a crew on the Test page to see how one compares.")
+    details(sh, lk.get("referee"),
+            f"No recent games on file for {ref}'s crew, so this is the league average." if ref else
+            "ESPN lists the officials once the game kicks off. Until then this is the league average.")
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -102,6 +109,14 @@ def _finished():
 @st.cache_data(ttl=4, show_spinner=False)
 def _live(event_id):
     return espn.live(event_id), time.strftime("%-I:%M:%S %p")
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _ref(event_id):
+    try:
+        return espn.referee(event_id)
+    except Exception:
+        return None
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -125,6 +140,8 @@ def espn_live(event_id):
     """Follows one live game; reruns every 5 s (ESPN is fetched at most every 4 s, shared by all viewers)."""
     try:
         g, at = _live(event_id)
+        if not g.get("status"):
+            g["referee"] = _ref(event_id)
     except Exception:
         _card("Can't reach ESPN", "The live feed didn't answer. It will retry on its own; if it keeps failing, "
                                   "switch to Screen share above.")
