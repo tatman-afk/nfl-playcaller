@@ -146,7 +146,7 @@ def espn_live(event_id):
         _card("Can't reach ESPN", "The live feed didn't answer. It will retry on its own; if it keeps failing, "
                                   "switch to Screen share above.")
         return
-    left, right = st.columns([5, 6], gap="large")
+    left, side, right = _call_grid()
     with left:
         st.html(f'<div class="pc-sub" style="margin-top:0"><span style="color:var(--pc-accent)">●</span> '
                 f'Following ESPN · updated {at}</div>')
@@ -156,7 +156,7 @@ def espn_live(event_id):
         if g.get("status"):
             _card("Waiting for the next snap", g["status"])
             return
-        render_call(g, side=left)
+        render_call(g, side=side)
 
 
 def espn_mode():
@@ -185,7 +185,7 @@ def espn_mode():
     if not snaps:
         _card("No plays found", "ESPN has no play-by-play for this game yet.")
         return
-    left, right = st.columns([5, 6], gap="large")
+    left, side, right = _call_grid()
     with left:
         i = st.slider("Snap", 1, len(snaps), 1, key=f"snap_{pick['id']}",
                       help="Step through every snap. The call is made before the play happens.") - 1
@@ -194,7 +194,14 @@ def espn_mode():
         _play_note(s.get("play"), "What actually happened")
     with right:
         st.html('<div class="pc-section" style="margin-top:0">The call</div>')
-        render_call(s, side=left)
+        render_call(s, side=side)
+
+
+def _call_grid():
+    """Two columns on wide screens. On phones the CSS flattens them: controls, then the call, then the mix."""
+    with st.container(key="pc-callgrid"):
+        left, right = st.columns([5, 6], gap="large")
+    return left.container(key="pc-ctl"), left.container(key="pc-side"), right.container(key="pc-main")
 
 
 @st.fragment

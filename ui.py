@@ -89,7 +89,7 @@ header[data-testid="stHeader"] { background: rgba(245,245,247,.8); backdrop-filt
   letter-spacing: .01em; font-weight: 400; }
 
 /* Scorebug */
-.pc-bug { display: flex; align-items: stretch; border-radius: 18px; overflow: hidden; background: var(--pc-surface);
+.pc-bug { display: flex; flex-wrap: wrap; align-items: stretch; border-radius: 18px; overflow: hidden; background: var(--pc-surface);
   font-variant-numeric: tabular-nums; margin-bottom: .8rem; }
 .pc-bug > div { padding: 12px 18px; display: flex; flex-direction: column; justify-content: center;
   border-right: 1px solid var(--pc-border); }
@@ -187,6 +187,31 @@ header[data-testid="stHeader"] { background: rgba(245,245,247,.8); backdrop-filt
 @keyframes pc-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .pc-anim { animation: pc-in 320ms var(--pc-ease) both; }
 @media (prefers-reduced-motion: reduce) { .pc-anim { animation: none; } .pc-opt { transition: none; } }
+/* Phones */
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding: 3.6rem 1rem 3rem; }
+  .pc-top { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .pc-hero { margin: 10px auto 22px; }
+  .pc-hero h2 { font-size: 34px; }
+  .pc-hero p { font-size: 17px; }
+  .pc-card { padding: 20px 18px; border-radius: 18px; }
+  .pc-call { font-size: 30px; }
+  .pc-section { font-size: 21px; margin-top: 26px; }
+  .pc-stat .v { font-size: 20px; }
+  .pc-stat .k, .pc-stat .s { white-space: normal; }
+  .pc-bug > div { padding: 8px 10px; }
+  .pc-bug .team { min-width: 0; }
+  .pc-bug .v, .pc-bug .abbr, .pc-bug .pts { font-size: 15px; }
+  .pc-kill { grid-template-columns: 16px minmax(0,1fr); padding: 12px 14px; }
+  .pc-kill .arr { display: none; }
+  .pc-kill > div:nth-of-type(3) { grid-column: 2; }
+  .pc-looks-l span { font-size: 11px; }
+  /* Live: controls first, then the call, then the call mix and scouting */
+  .st-key-pc-callgrid [data-testid="stHorizontalBlock"] { display: flex; flex-direction: column; gap: 0; }
+  .st-key-pc-callgrid [data-testid="stColumn"], .st-key-pc-callgrid [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
+  .st-key-pc-callgrid [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] { display: contents; }
+  .st-key-pc-ctl { order: 1; } .st-key-pc-main { order: 2; margin-top: 12px; } .st-key-pc-side { order: 3; }
+}
 @media (max-width: 900px) {
   .pc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
   .pc-stat:nth-child(3) { border-left: 0; padding-left: 0; }
@@ -434,7 +459,7 @@ def kills_html(k, seen=None):
 
 def styled(chart, height):
     return (chart.properties(height=height)
-            .configure(background="#ffffff", padding={"left": 18, "right": 22, "top": 18, "bottom": 12}, font="-apple-system, BlinkMacSystemFont, Helvetica Neue, Inter, sans-serif")
+            .configure(background="#ffffff", autosize={"type": "fit", "contains": "padding"}, padding={"left": 18, "right": 22, "top": 18, "bottom": 12}, font="-apple-system, BlinkMacSystemFont, Helvetica Neue, Inter, sans-serif")
             .configure_axis(labelColor=C["muted"], titleColor=C["muted"], gridColor=C["grid"],
                             domainColor=C["domain"], tickColor=C["domain"], labelFontSize=12,
                             titleFontSize=12, titleFontWeight=500, labelPadding=6)

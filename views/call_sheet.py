@@ -91,7 +91,7 @@ kw = dict(down=down, togo=int(togo), yardline=int(yardline_100), score_diff=int(
 RANK_BY = {"Auto": "auto", "Points": "points", "Win chance": "win"}[rank_choice]
 
 # ---- Header: scorebug + field ------------------------------------------------------------
-hero("Test any situation.", "Set the down, distance, score and clock in the sidebar. See the call, and why.")
+hero("Test any situation.", "Set the down, distance, score and clock in the side panel (tap » on a phone). See the call, and why.")
 tab_call, tab_proof, tab_how = st.tabs(["Play call", "Does it work?", "How it works"])
 
 # ---- Tab 1: call sheet ----------------------------------------------------------------
