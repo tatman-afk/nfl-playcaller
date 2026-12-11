@@ -79,7 +79,7 @@ def wilson(p, n, z=1.96):
 
 
 def main():
-    M = pickle.load(open("models_concepts.pkl", "rb"))
+    M = pickle.load(open("models_concepts_eval.pkl", "rb"))
     mix = json.load(open("report_mix.json"))
     df = pd.read_parquet("data/plays_concepts.parquet")
     rep = {"bootstrap_draws": B, "resampled_by": "game"}

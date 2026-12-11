@@ -50,7 +50,7 @@ if __name__ == "__main__":
     # shifts every play by about the same amount for a heavy box. Measure how far actual
     # results land from its predictions in each (play type, look) cell, shrunk toward zero
     # when a cell has few plays. Fit on 2024, check that it holds on 2025, then use 2024-25.
-    M = pickle.load(open("models_concepts.pkl", "rb"))
+    M = pickle.load(open("models_concepts_eval.pkl", "rb"))
     f = FEATURES + ["concept", "motion"]
     d = df[df.season >= 2024].copy()
     d["look"] = box_bin(d.def_box)

@@ -12,11 +12,11 @@ every model is tested on a season it never saw.
 ## What I'd want an analyst to know
 | Question | Answer (tested on 2025, never seen in training) |
 |---|---|
-| Does following the model help? | The recommended call mix beats what coaches called by **+0.017 EPA/play** (95% CI +0.012 to +0.021, off-policy self-normalized IPS) and **+0.015** doubly robust (+0.011 to +0.019). Game-level bootstrap over 272 games. |
-| Is it just "always pass"? | No. Ranking by predicted value alone said "pass" on 98% of snaps, and its estimated gains rested on 0.7% of the data. The mix runs 32% / 25% / 13% on 1st / 2nd / 3rd down (coaches: 45% / 32% / 16%). |
+| Does following the model help? | The recommended call mix beats what coaches called by **+0.016 EPA/play** (95% CI +0.012 to +0.020, off-policy self-normalized IPS) and **+0.015** doubly robust (+0.011 to +0.019). Game-level bootstrap over 272 games. |
+| Is it just "always pass"? | No. Ranking by predicted value alone said "pass" on 98% of snaps, and its estimated gains rested on 0.7% of the data. The mix runs 33% / 26% / 13% on 1st / 2nd / 3rd down (coaches: 45% / 32% / 16%). |
 | 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
-| Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.01** (95% CI 0.83 to 1.18), and the model's edge over an average call has slope 0.99 (0.73 to 1.23). One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
-| Late game? | Ranking by win probability: +0.05% win chance per play (95% CI +0.01 to +0.09). The doubly robust estimate's interval (−0.002 to +0.086) just reaches zero, so this one is suggestive. |
+| Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.17** (95% CI 0.97 to 1.37), and the model's edge over an average call has slope 1.14 (0.87 to 1.41). Slightly above 1 means the values are a bit too cautious, not overconfident. One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
+| Late game? | Ranking by win probability: +0.05% win chance per play (95% CI −0.004 to +0.099; doubly robust −0.03 to +0.09). Both intervals reach zero, so this one is suggestive, not proven. |
 | Late-game clock? | Kneels when the clock can be run out (coaches knelt 81% of the time the rule fires), kicks or throws to the end zone on the last play (85% / 92% agreement) and always runs when protecting a lead in the last 5:00, which beat passing in win chance on every down in 2016–25. |
 | Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
 | Referees? | Holding and roughing rates are stable by crew; pass interference isn't. Even a flag-happy crew moves a pass play's flag chance only from about 3.3% to 3.7%. |
@@ -140,6 +140,26 @@ on. You can switch the ranking either way.
   within noise). An earlier version of the model scored 0.022 vs 0.013, also within noise. Win
   probability is used late because it's the right goal and it accounts for the clock, not because one
   season proves it ranks better. Proving that would take more seasons of data.
+
+## Recency: newer seasons count more
+
+The game changes: teams went for it on 13% of 4th downs in 2016 and 24% in 2025. So the models
+the app uses are refit on every season through 2025, with newer seasons weighted more. A season
+k years old counts 0.5^(k / half-life) ([src/recency.py](src/recency.py)). Every backtest above still
+uses held-out copies that never saw 2025 (`models_concepts_eval.pkl`).
+
+Each half-life was tested on held-out 2025 data ([src/tune_recency.py](src/tune_recency.py),
+`report_recency.csv`):
+
+| Model | Equal weights | Best half-life | Used |
+|---|---|---|---|
+| What 4th-down call teams make | log loss 0.2493 | 0.2407 at 2 seasons | **2 seasons** |
+| 4th-down conversion chance | 0.6112 | worse with any weighting | equal weights |
+| Play value (EPA), win value, play mix | — | within ±0.0005 of equal weights | 3 seasons (mild; a wash) |
+
+Being honest about it: for the play models, weighting the seasons didn't matter. What helped was
+training on newer seasons at all. Adding 2024 improved the play-mix prediction (log loss 1.309 →
+1.305), and before this change the app's play models had only seen 2022–23.
 
 ## Late game: clock management ([src/clock.py](src/clock.py))
 The play-type models never saw a kneel-down (it isn't a play type), and late in a game the call drawn
@@ -383,6 +403,7 @@ PYTHONPATH=src .venv/bin/python src/train_box.py       # box looks (kill calls)
 PYTHONPATH=src .venv/bin/python src/train_fourth.py    # 4th down
 PYTHONPATH=src .venv/bin/python src/tune_mix.py         # call mix (off-policy evaluation)
 PYTHONPATH=src .venv/bin/python src/train_coverage.py    # defense scouting
+PYTHONPATH=src .venv/bin/python src/tune_recency.py     # does weighting newer seasons help? (~30 min)
 PYTHONPATH=src .venv/bin/python src/uncertainty.py      # confidence intervals + calibration
 PYTHONPATH=src .venv/bin/python src/validate_clock.py   # late-game clock rules vs 2016-25 games
 PYTHONPATH=src .venv/bin/python src/make_app_data.py   # slim data the dashboard reads

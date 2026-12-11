@@ -2,100 +2,100 @@
   "fg_calibration_2024_25": [
     {
       "dist": "(0, 29]",
-      "kicks": "431",
+      "kicks": "576",
       "predicted": "0.983",
-      "actual": "0.979"
+      "actual": "0.981"
     },
     {
       "dist": "(29, 39]",
-      "kicks": "544",
-      "predicted": "0.934",
-      "actual": "0.93"
+      "kicks": "736",
+      "predicted": "0.936",
+      "actual": "0.938"
     },
     {
       "dist": "(39, 49]",
-      "kicks": "547",
-      "predicted": "0.815",
-      "actual": "0.804"
+      "kicks": "778",
+      "predicted": "0.82",
+      "actual": "0.802"
     },
     {
       "dist": "(49, 54]",
-      "kicks": "308",
-      "predicted": "0.695",
-      "actual": "0.727"
+      "kicks": "420",
+      "predicted": "0.7",
+      "actual": "0.726"
     },
     {
       "dist": "(54, 59]",
-      "kicks": "144",
-      "predicted": "0.627",
-      "actual": "0.674"
+      "kicks": "210",
+      "predicted": "0.632",
+      "actual": "0.681"
     },
     {
       "dist": "(59, 70]",
-      "kicks": "20",
-      "predicted": "0.555",
-      "actual": "0.55"
+      "kicks": "27",
+      "predicted": "0.559",
+      "actual": "0.481"
     }
   ],
   "go_epa_rmse": {
-    "model": 2.400831616846941,
-    "baseline_avg": 2.4073277745914656
+    "model": 2.3853861118659085,
+    "baseline_avg": 2.390700169839798
   },
   "punt_epa_rmse": {
-    "model": 0.7428426612230222,
-    "baseline_avg": 0.7595221079057188
+    "model": 0.7290853201007362,
+    "baseline_avg": 0.7458782561894979
   },
   "fg_epa_rmse": {
-    "model": 1.2074167212333766,
-    "baseline_avg": 1.17590507767464
+    "model": 1.1942579000522557,
+    "baseline_avg": 1.1623014244598375
   },
   "conversion_calibration_2024_25": [
     {
       "togo": "1",
-      "tries": "685",
+      "tries": "928",
       "predicted": "0.687",
-      "actual": "0.661"
+      "actual": "0.656"
     },
     {
       "togo": "2",
-      "tries": "246",
-      "predicted": "0.572",
-      "actual": "0.61"
+      "tries": "335",
+      "predicted": "0.571",
+      "actual": "0.6"
     },
     {
       "togo": "3-4",
-      "tries": "354",
-      "predicted": "0.502",
-      "actual": "0.508"
+      "tries": "438",
+      "predicted": "0.504",
+      "actual": "0.502"
     },
     {
       "togo": "5-7",
-      "tries": "210",
-      "predicted": "0.419",
-      "actual": "0.4"
+      "tries": "273",
+      "predicted": "0.418",
+      "actual": "0.403"
     },
     {
       "togo": "8+",
-      "tries": "241",
-      "predicted": "0.259",
-      "actual": "0.257"
+      "tries": "333",
+      "predicted": "0.253",
+      "actual": "0.255"
     }
   ],
   "decisions_2024_25": {
     "coaches": {
-      "punt": 0.516,
-      "fg": 0.259,
-      "go": 0.225
+      "punt": 0.519,
+      "fg": 0.262,
+      "go": 0.22
     },
     "model": {
-      "go": 0.442,
-      "punt": 0.346,
-      "fg": 0.212
+      "go": 0.437,
+      "punt": 0.349,
+      "fg": 0.214
     },
-    "agree": 0.6666234271630561,
-    "epa_when_matched_model": 0.031056943836571156,
-    "epa_when_not": -0.20191078251768668,
-    "model_says_go_coach_punted_or_kicked": 2064
+    "agree": 0.6688893122499524,
+    "epa_when_matched_model": 0.02656418457232974,
+    "epa_when_not": -0.19481741304866212,
+    "model_says_go_coach_punted_or_kicked": 2803
   },
   "grid": {
     "1": {
@@ -117,7 +117,7 @@
       "10": "go"
     },
     "4": {
-      "80": "go",
+      "80": "punt",
       "65": "go",
       "55": "go",
       "45": "go",

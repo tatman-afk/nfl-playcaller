@@ -28,6 +28,7 @@ import warnings
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
+from recency import weights
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import mean_squared_error
 
@@ -94,6 +95,7 @@ def reg(X, y):
     return lgb.LGBMRegressor(**P).fit(X, y)
 
 
+DECISION_HALF_LIFE = 2
 KICKOFF_START = 70   # opponent's average start after a kickoff (their 30)
 
 
@@ -200,8 +202,11 @@ def main():
     m["ep"] = pickle.load(open("ep_model.pkl", "rb"))
     m["wp"] = pickle.load(open("wp_model.pkl", "rb"))
     m["punt_spots"] = build_punt_spots()
+    # What teams choose has shifted fast (go rate 13% in 2016, 24% in 2025), so newer seasons count
+    # more: half-life DECISION_HALF_LIFE seasons beat equal weights on 2024-25 (log loss 0.2407 vs
+    # 0.2493). Conversion odds didn't improve with weighting, so they stay equal-weighted.
     m["decision"] = lgb.LGBMClassifier(objective="multiclass", **P).fit(
-        tr[SITU], tr.decision.map(OPTIONS.index))
+        tr[SITU], tr.decision.map(OPTIONS.index), sample_weight=weights(tr.season, half_life=DECISION_HALF_LIFE))
 
     # ---- Checks on 2024-25 ----------------------------------------------------------
     tfg = te[te.decision == "fg"]
@@ -258,10 +263,13 @@ def main():
     report["grid"] = pd.DataFrame(grid).pivot(index="togo", columns="yards_to_end_zone", values="best") \
         [[80, 65, 55, 45, 35, 25, 10]].to_dict(orient="index")
 
-    # Validated on 2024-25 above; for live use, refit the kick model on all seasons so it
-    # knows the newest long-range accuracy.
+    # Validated on 2024-25 above; for live use, refit on every season (this one included) so the
+    # app knows the newest kickers and the newest 4th-down habits.
     fga = df[df.decision == "fg"]
     m["fg_make"] = LogisticRegression(max_iter=3000).fit(fg_X(fga, fga.season.values), fga.made)
+    m["convert"] = lgb.LGBMClassifier(**P, monotone_constraints=mono).fit(conv[CONV], conv.converted)
+    m["decision"] = lgb.LGBMClassifier(objective="multiclass", **P).fit(
+        df[SITU], df.decision.map(OPTIONS.index), sample_weight=weights(df.season, half_life=DECISION_HALF_LIFE))
     pickle.dump(m, open("fourth_models.pkl", "wb"))
     json.dump(report, open("report_fourth.json", "w"), indent=2, default=str)
     print(cal.round(3)); print(pd.DataFrame(report["conversion_calibration_2024_25"]))

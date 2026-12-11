@@ -8,3 +8,5 @@ __pycache__/
 # The app only needs the small files in data/app/.
 data/*
 !data/app/
+# Held-out copies of the play models, only used by the backtest scripts (rebuild with train_concepts.py)
+models_concepts_eval.pkl

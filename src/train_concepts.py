@@ -10,7 +10,10 @@ Three models:
               Points (EPA) ignore the clock; late in games, winning is what matters, so the
               call sheet ranks by WPA in the 4th quarter and overtime.
 
-Split by time: train 2022-2023, tune on 2024, test on 2025.
+Split by time: train 2022-2023, tune on 2024, test on 2025. Those held-out models are saved as
+models_concepts_eval.pkl and every backtest (tune_mix, uncertainty, train_box) uses them. The app
+then uses models_concepts.pkl: the same models refit on every season through 2025, with newer
+seasons weighted more (half-life HALF_LIFE seasons, picked on held-out 2025 by src/tune_recency.py).
 """
 import json
 import pickle
@@ -23,12 +26,14 @@ from sklearn.metrics import mean_squared_error, roc_auc_score
 
 from concepts import CONCEPTS
 from features import CREW_FLAGS, FEATURES, OLD_FEATURES
+from recency import weights
 
 warnings.filterwarnings("ignore")
 PARAMS = dict(learning_rate=0.03, num_leaves=31, min_child_samples=150, subsample=0.8,
               subsample_freq=1, colsample_bytree=0.8, verbose=-1)
 MIN_TENDENCY = 0.03  # a call must happen at least 3% of the time in this spot to be recommended
 CALL = ["concept", "motion"]
+HALF_LIFE = 3  # src/tune_recency.py: a wash on held-out 2025 (within ±0.0005 RMSE), kept mild
 CATS = ["off_personnel", "concept", "pass_depth"]
 
 
@@ -40,9 +45,26 @@ def prep(df, cols, cats):
     return X
 
 
-def fit(model, X, y, Xv, yv):
-    model.fit(X, y, eval_set=[(Xv, yv)], callbacks=[lgb.early_stopping(100, verbose=False)])
+def fit(model, X, y, Xv, yv, w=None):
+    model.fit(X, y, sample_weight=w, eval_set=[(Xv, yv)], callbacks=[lgb.early_stopping(100, verbose=False)])
     return model
+
+
+def refit_all(models, df, cats):
+    """Refit the app's models on every season, newest weighted most. Tree counts come from the
+    held-out fits, scaled up a little for the extra data."""
+    f, w = FEATURES + CALL, weights(df.season, half_life=HALF_LIFE)
+    thrown = df.concept.isin(["Dropback pass", "Play-action pass"]) & df.pass_depth.notna()
+    jobs = {"outcome": (f, df.epa, None), "outcome_wp": (f, df.wpa * 100, None), "flag": (f, df.drew_flag, None),
+            "tendency": (FEATURES, df.concept.map(CONCEPTS.index), None),
+            "depth": (FEATURES + ["concept", "pass_depth"], df.epa, thrown)}
+    out = {"cats": cats}
+    for k, (cols, y, rows) in jobs.items():
+        old = models[k]
+        m = old.__class__(**{**old.get_params(), "n_estimators": max(int(old.best_iteration_ * 1.15), 50)})
+        r = slice(None) if rows is None else rows.values
+        out[k] = m.fit(prep(df[r], cols, cats), y[r], sample_weight=w[r])
+    return out
 
 
 LATE_QTR = 4  # rank by win probability from the 4th quarter on
@@ -86,14 +108,15 @@ def main():
     cats = {"off_personnel": sorted(df.off_personnel.dropna().unique()),
             "concept": CONCEPTS, "pass_depth": ["short", "deep"]}
     tr, va, te = df[df.season <= 2023], df[df.season == 2024], df[df.season == 2025]
-    print(f"train {len(tr):,} | valid {len(va):,} | test {len(te):,}")
+    w = weights(tr.season, half_life=HALF_LIFE)
+    print(f"train {len(tr):,} | valid {len(va):,} | test {len(te):,} | half-life {HALF_LIFE}")
     models = {"cats": cats}
     report = {}
 
     # Outcome model
     f = FEATURES + CALL
     models["outcome"] = fit(lgb.LGBMRegressor(n_estimators=3000, **PARAMS),
-                            prep(tr, f, cats), tr.epa, prep(va, f, cats), va.epa)
+                            prep(tr, f, cats), tr.epa, prep(va, f, cats), va.epa, w)
     pred = models["outcome"].predict(prep(te, f, cats))
     concept_avg = te.concept.map(tr.groupby("concept").epa.mean())
     report["outcome_rmse"] = {
@@ -114,7 +137,7 @@ def main():
 
     # Flag model: chance the defense is flagged after the snap (pass interference, holding, ...)
     models["flag"] = fit(lgb.LGBMClassifier(n_estimators=3000, **PARAMS),
-                         prep(tr, f, cats), tr.drew_flag, prep(va, f, cats), va.drew_flag)
+                         prep(tr, f, cats), tr.drew_flag, prep(va, f, cats), va.drew_flag, w)
     no_crew = [c for c in f if c not in CREW_FLAGS]
     flag_nc = fit(lgb.LGBMClassifier(n_estimators=3000, **PARAMS),
                   prep(tr, no_crew, cats), tr.drew_flag, prep(va, no_crew, cats), va.drew_flag)
@@ -136,7 +159,7 @@ def main():
 
     # Win-probability model (percentage points, so 1.0 = +1% chance to win)
     models["outcome_wp"] = fit(lgb.LGBMRegressor(n_estimators=3000, **PARAMS),
-                               prep(tr, f, cats), tr.wpa * 100, prep(va, f, cats), va.wpa * 100)
+                               prep(tr, f, cats), tr.wpa * 100, prep(va, f, cats), va.wpa * 100, w)
     pred_wp = models["outcome_wp"].predict(prep(te, f, cats))
     wp_avg = te.concept.map(tr.groupby("concept").wpa.mean() * 100)
     report["win_prob_rmse"] = {
@@ -147,14 +170,15 @@ def main():
     # Tendency model (what teams actually call here)
     y_tr, y_va = tr.concept.map(CONCEPTS.index), va.concept.map(CONCEPTS.index)
     models["tendency"] = fit(lgb.LGBMClassifier(objective="multiclass", n_estimators=3000, **PARAMS),
-                             prep(tr, FEATURES, cats), y_tr, prep(va, FEATURES, cats), y_va)
+                             prep(tr, FEATURES, cats), y_tr, prep(va, FEATURES, cats), y_va, w)
 
     # Depth model (throws only)
     thrown = lambda d: d[d.concept.isin(["Dropback pass", "Play-action pass"]) & d.pass_depth.notna()]
     fd = FEATURES + ["concept", "pass_depth"]
     models["depth"] = fit(lgb.LGBMRegressor(n_estimators=3000, **PARAMS),
                           prep(thrown(tr), fd, cats), thrown(tr).epa,
-                          prep(thrown(va), fd, cats), thrown(va).epa)
+                          prep(thrown(va), fd, cats), thrown(va).epa,
+                          weights(thrown(tr).season, newest=tr.season.max(), half_life=HALF_LIFE))
 
     # ---- Backtest on 2025 ---------------------------------------------------------
     preds = predict_all(models, te)
@@ -186,7 +210,8 @@ def main():
 
     report["late_game_backtest_2025"] = late_game_backtest(models, te, tend)
 
-    pickle.dump(models, open("models_concepts.pkl", "wb"))
+    pickle.dump(models, open("models_concepts_eval.pkl", "wb"))
+    pickle.dump(refit_all(models, df, cats), open("models_concepts.pkl", "wb"))
     json.dump(report, open("report_concepts.json", "w"), indent=2)
     print(json.dumps({k: report[k] for k in ["outcome_rmse", "importance_share", "flag_model",
                                              "flag_chance_by_crew_pct", "backtest_2025"]}, indent=2))

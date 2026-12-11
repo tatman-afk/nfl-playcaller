@@ -73,7 +73,7 @@ def pick(rows):
 
 
 def main():
-    M = pickle.load(open("models_concepts.pkl", "rb"))
+    M = pickle.load(open("models_concepts_eval.pkl", "rb"))
     df = pd.read_parquet("data/plays_concepts.parquet")
     report = {"min_ess": MIN_ESS}
     for name, key, late in [("points", "outcome", False), ("win", "outcome_wp", True)]:
