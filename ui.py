@@ -133,6 +133,10 @@ header[data-testid="stHeader"] { background: rgba(245,245,247,.8); backdrop-filt
 .pc-black .pc-eyebrow { color: #2997ff; }
 .pc-black .pc-call { color: #f5f5f7; }
 .pc-black .pc-call .depth { color: #86868b; }
+.pc-route { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 2px 0 12px; }
+.pc-route .k { font-size: 12px; color: #86868b; }
+.pc-route .r { font-size: 22px; font-weight: 600; color: #2997ff; letter-spacing: -0.01em; }
+.pc-route .w { font-size: 14px; color: #a1a1a6; }
 .pc-black .pc-sub, .pc-black .pc-stat .s { color: #a1a1a6; }
 .pc-black .pc-stat .k { color: #86868b; }
 .pc-black .pc-stats, .pc-black .pc-stat + .pc-stat { border-color: #333336; }
@@ -183,6 +187,9 @@ header[data-testid="stHeader"] { background: rgba(245,245,247,.8); backdrop-filt
 .pc-rt .n { grid-area: n; color: var(--pc-text); white-space: nowrap; }
 .pc-rt .n span { font-size: 9px; color: var(--pc-muted); margin-left: 2px; }
 .pc-rt.up .n span { color: var(--pc-blue); }
+.pc-rt.pick .n { font-weight: 600; }
+.pc-rt.pick .n::after { content: "Primary"; margin-left: 8px; padding: 1px 7px; border-radius: 9px; font-size: 10px;
+  font-weight: 600; color: #fff; background: var(--pc-blue); vertical-align: 1px; }
 .pc-rt .b { grid-area: b; position: relative; height: 6px; border-radius: 3px; background: var(--pc-surface); }
 .pc-rt .b i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--pc-blue); opacity: .85; }
 .pc-rt.down .b i { opacity: .4; }
@@ -340,7 +347,7 @@ def coach_label(offense):
     return "coaches"
 
 
-def routes_html(rs, concept, by_win=False):
+def routes_html(rs, concept, by_win=False, if_pass=False):
     """Route card: the route mix for this pass (bars) vs how often coaches target each route
     (ticks), and which to lean toward or away from."""
     r = rs[rs.realistic].sort_values("mix", ascending=False)
@@ -348,18 +355,20 @@ def routes_html(rs, concept, by_win=False):
     rows = []
     for x in r.itertuples():
         tone = "up" if x.mix > x.share * 1.08 else "down" if x.mix < x.share / 1.08 else ""
+        if getattr(x, "primary", False):
+            tone += " pick"
         arrow = {"up": "▲", "down": "▼"}.get(tone, "")
         rows.append(f'<div class="pc-rt {tone}"><div class="n">{e(x.route)} <span>{arrow}</span></div>'
                     f'<div class="b"><i style="width:{x.mix / r.mix.max() * 100:.1f}%"></i>'
                     f'<b style="left:{min(x.share / r.mix.max(), 1) * 100:.1f}%"></b></div>'
                     f'<div class="v">{x.mix:.0%}</div><div class="d">{x.vs_avg:+.2f}{unit}</div></div>')
+    prim = rs[rs.primary].route.iloc[0] if "primary" in rs and rs.primary.any() else None
     ok = r.sort_values("vs_avg", ascending=False)
-    toward = [x for x in ok.itertuples() if x.vs_avg > 0][:2]
     away = ok.iloc[-1] if len(ok) and ok.vs_avg.iloc[-1] < 0 else None
-    head = ("Lean toward " + " and ".join(f"<b>{e(x.route)}</b>" for x in toward) if toward else "No route stands out")
-    if away is not None:
-        head += f"; lean away from <b>{e(away.route)}</b>"
-    return (f'<div class="pc-card pc-anim"><div class="pc-eyebrow"><span class="dot"></span>Routes for the {e(concept.lower())}</div>'
+    head = (f"Primary route: <b>{e(prim)}</b>" if prim else "No route stands out")
+    if away is not None and away.route != prim:
+        head += f". Lean away from <b>{e(away.route)}</b>"
+    return (f'<div class="pc-card pc-anim"><div class="pc-eyebrow"><span class="dot"></span>{"If you pass: routes" if if_pass else "Routes"} for the {e(concept.lower())}</div>'
             f'<div class="pc-sub" style="margin-top:4px">{head}.</div>'
             f'<div class="pc-rts">{"".join(rows)}</div>'
             f'<div class="pc-sub" style="margin-top:12px;font-size:12px">Bars: how often to target each route here. Dark ticks: how '
@@ -479,8 +488,14 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
         return (f'<div class="pc-card pc-black pc-anim"><div class="pc-eyebrow"><span class="dot"></span>{e(eyebrow)}</div>'
                 f'<div class="pc-call">Kneel down</div><div class="pc-sub">{e(plan["reason"])}</div>'
                 f'<div class="pc-stats two">{stats}</div></div>')
-    depth = f' <span class="depth">look {e(top.throw)}</span>' if isinstance(top.get("throw"), str) else ""
+    route = top.get("route") if isinstance(top.get("route"), str) else ""
+    if plan and plan["mode"] in ("hail", "kneel", "kick_now"):
+        route = ""
+    depth = ("" if route else f' <span class="depth">look {e(top.throw)}</span>' if isinstance(top.get("throw"), str) else "")
     routes = top.get("routes") if isinstance(top.get("routes"), str) else ""
+    route_line = (f'<div class="pc-route"><span class="k">Primary route</span><span class="r">{e(route)}</span>'
+                  + (f'<span class="w">with {e(routes.replace(", ", " and "))} in the mix</span>' if routes else "")
+                  + "</div>" if route else "")
     who = coach_label(kw.get("offense"))
     sub = [f"Call it {top.mix:.0%} of the time here ({who}: {top.called_here:.0%})",
            f"worth {fmt(top.score)} per play" + (" (late game, so judged by win chance)" if by_win else "")]
@@ -493,8 +508,6 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
     if plan:
         sub[0] = f"{plan['title']} ({who} call{'s' if kw.get('offense') else ''} {top.play} {top.called_here:.0%} of the time here)"
         notes.append(plan["reason"])
-    if routes and not (plan and plan["mode"] in ("hail", "kneel", "kick_now")):
-        notes.append(f"Routes: lean toward {routes}" + (f", away from {top.routes_away}" if top.get("routes_away") else "") + ".")
     if sheet.attrs["decided"]:
         notes.append("This game is mostly decided, so no call moves the win chance much.")
     if top.similar < 150:
@@ -509,7 +522,7 @@ def hero_html(sheet, kw, rp, eyebrow="Top call"):
              + stat("Run / pass mix", f"{run:.0%} / {1 - run:.0%}", f"{who}: {crun:.0%} / {1 - crun:.0%}")
              + stat("Win chance now", f"{sheet.attrs['wp']:.1%}", "before the snap"))
     return (f'<div class="pc-card pc-black pc-anim"><div class="pc-eyebrow"><span class="dot"></span>{e(eyebrow)}</div>'
-            f'<div class="pc-call">{e(top.play)}{depth}</div>'
+            f'<div class="pc-call">{e(top.play)}{depth}</div>{route_line}'
             f'<div class="pc-sub">{" · ".join(sub)}</div>'
             + "".join(f'<div class="pc-note">{e(n)}</div>' for n in notes)
             + f'<div class="pc-stats two">{stats}</div></div>')

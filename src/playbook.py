@@ -57,9 +57,9 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
             # a deep drop risks a safety, which the depth model can't see (it learns from thrown balls only).
             r["throw"] = "deep" if d["deep"] > d["short"] and 25 <= yardline <= 95 else "short"
             rs = route_sheet(down, togo, yardline, c, rank_by, row=row, **kw)
-            ok = rs[rs.realistic].sort_values("vs_avg", ascending=False)
-            r["routes"] = ", ".join(ok[ok.vs_avg > 0].route.head(2))        # lean toward
-            r["routes_away"] = ok.route.iloc[-1] if len(ok) and ok.vs_avg.iloc[-1] < 0 else ""
+            r["route"] = rs.route.iloc[0]                                    # primary route
+            ok = rs[rs.realistic & ~rs.primary].sort_values("mix", ascending=False)
+            r["routes"] = ", ".join(ok.route.head(2))                       # the next routes in the mix
         rows.append(r)
     sheet = pd.DataFrame(rows)
     sheet["realistic"] = sheet.called_here >= MIN_TENDENCY
@@ -109,6 +109,7 @@ def call_sheet(down, togo, yardline, rank_by="auto", **kw):
 BOX = pickle.load(open("box_model.pkl", "rb"))
 ROUTES = pickle.load(open("routes_models.pkl", "rb"))   # src/train_routes.py
 TEAM = pickle.load(open("team_models.pkl", "rb"))       # src/train_team.py
+PRIMARY_ROUTE_BETA = 1   # src/backtest_route_pick.py: +0.11 EPA per targeted pass on 2025 (95% CI +0.04 to +0.18)
 
 
 def team_habits(kind, offense, P, down=None, togo=None, yardline=None):
@@ -143,7 +144,14 @@ def route_sheet(down, togo, yardline, concept="Dropback pass", rank_by="auto", r
     t = d.share * np.exp(b * (d.score - d.score.max()))
     d["mix"] = t / t.sum()
     d["realistic"] = d.share >= ROUTES["min_share"]
-    return d.sort_values(["realistic", "mix"], ascending=False).reset_index(drop=True)
+    # One primary route for the call: among realistic routes that beat an average target here, the one
+    # this offense targets most, leaning gently toward value. (Without the "beats average" rule the
+    # common out/flat won even on 3rd & 10; ranking by value alone says post/go and can't be trusted.)
+    ok = d.realistic & (d.epa > (d.epa * d.share).sum())
+    ok = ok if ok.any() else d.realistic
+    p = np.where(ok, d.share * np.exp(PRIMARY_ROUTE_BETA * (d.epa - d.epa.max())), -1)
+    d["primary"] = np.arange(len(d)) == p.argmax()
+    return d.sort_values(["primary", "realistic", "mix"], ascending=False).reset_index(drop=True)
 RUNS, PASSES = ["QB sneak", "Inside run", "Outside run"], ["Dropback pass", "Play-action pass", "Screen", "RPO"]
 
 

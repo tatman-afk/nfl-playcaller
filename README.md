@@ -17,7 +17,7 @@ every model is tested on a season it never saw.
 | 4th down? | Goes for it 44% of the time vs coaches' 23% on 2024–25 4th downs, agreeing with the coach 67% of the time. Every conversion and field-goal bucket's prediction falls inside the 95% interval of the actual rate (e.g. 4th & 1: 69% predicted, 66% actual, 62–70%). |
 | Are the play values calibrated? | Yes. On 2025, actual EPA vs predicted has slope **1.17** (95% CI 0.97 to 1.37), and the model's edge over an average call has slope 1.15 (0.88 to 1.42). Slightly above 1 means the values are a bit too cautious, not overconfident. One play's result is mostly luck, so a single-play prediction is only slightly better than an average (RMSE 1.104 vs 1.107). The signal shows up across many plays. |
 | Does it know each team? | Yes: each offense's own play-calling, route and 4th-down habits, keyed by head coach, with this season's games weighted most. Predicting which play gets called, held-out 2025 weeks 10+: log loss 1.306 → 1.286. Team strength, players and the defense's habits were already in. |
-| Routes? | For a pass, which route to feature as the target: when the model rated a route above an average target here, it did better by about that much (slope **1.09**, 95% CI 0.90 to 1.30). The route mix gains **+0.018 EPA per targeted pass** (+0.015 to +0.022). Only the targeted route is charted, so this isn't a full concept. |
+| Routes? | Every pass call names a primary route (+0.11 EPA per targeted pass on 2025, 95% CI +0.04 to +0.18, thin sample). Which route to feature as the target: when the model rated a route above an average target here, it did better by about that much (slope **1.09**, 95% CI 0.90 to 1.30). The route mix gains **+0.018 EPA per targeted pass** (+0.015 to +0.022). Only the targeted route is charted, so this isn't a full concept. |
 | Late game? | Ranking by win probability: +0.05% win chance per play (95% CI −0.004 to +0.095; doubly robust −0.02 to +0.09). Both intervals reach zero, so this one is suggestive, not proven. |
 | Late-game clock? | Kneels when the clock can be run out (coaches knelt 81% of the time the rule fires), kicks or throws to the end zone on the last play (85% / 92% agreement) and always runs when protecting a lead in the last 5:00, which beat passing in win chance on every down in 2016–25. |
 | Does knowing the defense help? | Its blitz habits, yes (log loss 0.549 → 0.540). Its coverage habits, a little (1.659 → 1.645). Picking pass calls to beat its likely coverage did **not** hold up, so it's shown as scouting and kept out of the call. |
@@ -190,6 +190,14 @@ thing in every season: slant, hitch/curl, out/flat, dig, crosser, angle, post, c
   here and leans toward value. It leans as far as off-policy evaluation stays trustworthy (ESS ≥ 0.93
   on 2024): beta 1 for points, 0.5 late. On 2025: **+0.018 EPA per targeted pass** (95% CI
   +0.015 to +0.022) and +0.08% win chance late (+0.03 to +0.13).
+- **The primary route on the call:** every pass call names one route. Among realistic routes that
+  beat an average target here, it's the one this offense targets most, leaning gently toward value
+  ([src/backtest_route_pick.py](src/backtest_route_pick.py)). On 2025 that beat what QBs actually
+  targeted by **+0.11 EPA per targeted pass** (95% CI +0.04 to +0.18). It picks Go 45%, Dig 29%,
+  Post 7% and Hitch/curl 5% of the time, e.g. a dig on 3rd & 10 and a slant or hitch on 3rd & 3.
+  Two rules that failed: the route QBs target most (out/flat, even on 3rd & 10) did worse than
+  QBs (−0.12), and the highest-value route alone (post/go) rests on 7% of the data. The +0.11
+  rests on about 11% effective sample, much thinner than the play-call result.
 - **Caveat:** "when this route was the target" isn't the same as "design the play around it". The QB
   threw there because it was open. Read it as a lean, the same way the coverage route hints are.
 

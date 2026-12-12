@@ -119,6 +119,13 @@ with tab_call:
     with left:
         st.html(hero_html(sheet, {**kw, "rank_by": RANK_BY}, rp,
                           "If you go for it, run this" if down == 4 else "Top call"))
+        _pass = sheet[sheet.realistic & sheet.play.isin(["Dropback pass", "Play-action pass"])]
+        _plan = sheet.attrs.get("clock")
+        if len(_pass) and not (_plan and _plan["mode"] in ("hail", "kneel", "kick_now")):
+            _rk = {k: v for k, v in kw.items() if k != "rank_by"}
+            st.html(routes_html(routes_for(_pass.iloc[0].play, rank_by=RANK_BY, **_rk), _pass.iloc[0].play,
+                                by_win=sheet.attrs.get("rank_by") == "win",
+                                if_pass=sheet.iloc[0].play != _pass.iloc[0].play))
 
         st.html('<div class="pc-section">Call + kill' + (" (if you go for it)" if down == 4 else "") + '</div>'
                 '<div class="pc-section-sub">Two plays called in the huddle. The QB reads the box at the line '
@@ -137,12 +144,6 @@ with tab_call:
                 'play this mix rates highest. Gray plays are rare here. Hover for details.</div>')
         st.altair_chart(ranked_chart(sheet), width="stretch", theme=None)
         st.html(scout_html(scout_for(**kw)))
-        _pass = sheet[sheet.realistic & sheet.play.isin(["Dropback pass", "Play-action pass"])]
-        _plan = sheet.attrs.get("clock")
-        if len(_pass) and not (_plan and _plan["mode"] in ("hail", "kneel", "kick_now")):
-            _rk = {k: v for k, v in kw.items() if k != "rank_by"}
-            st.html(routes_html(routes_for(_pass.iloc[0].play, rank_by=RANK_BY, **_rk), _pass.iloc[0].play,
-                                by_win=sheet.attrs.get("rank_by") == "win"))
         st.html('<div style="height:8px"></div>')
 
         details(sheet, kw["referee"])
@@ -322,7 +323,9 @@ offense actually called by +0.046 pts/play (95% CI +0.029 to +0.063).
   still beat what each offense actually called (+0.016 pts/play).
 
 #### Routes for the pass
-- For a pass, the route card shows how often to target each route here (bars) vs how often QBs do
+- Every pass call names a **primary route**: among routes that beat an average target here, the one
+  this offense targets most. Tested on 2025: +0.11 pts per targeted pass vs what QBs actually targeted.
+- The route card under the call shows how often to target each route here (bars) vs how often QBs do
   (ticks), and what a target on it is worth vs an average one.
 - Only the targeted receiver's route is charted, so it says which route to feature, not the full concept.
 - Tested on 2025: the route values held up (slope 1.09), and the route mix gained +0.018 pts per targeted pass.

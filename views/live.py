@@ -77,18 +77,19 @@ def render_call(g, note=None, side=None):
     sh = sheet_for(rank_by="auto", **lk)
     st.html(hero_html(sh, {**lk, "rank_by": "auto"}, run_pass_for(**lk),
                       "If you go for it, run this" if lk["down"] == 4 else "Best play"))
+    _pass = sh[sh.realistic & sh.play.isin(["Dropback pass", "Play-action pass"])]
+    _plan = sh.attrs.get("clock")
+    if len(_pass) and not (_plan and _plan["mode"] in ("hail", "kneel", "kick_now")):
+        _rk = {k: v for k, v in lk.items() if k != "rank_by"}
+        st.html(routes_html(routes_for(_pass.iloc[0].play, rank_by="auto", **_rk), _pass.iloc[0].play,
+                            by_win=sh.attrs.get("rank_by") == "win",
+                            if_pass=sh.iloc[0].play != _pass.iloc[0].play))
     with side if side is not None else st.container():
         st.html('<div class="pc-section"' + (' style="margin-top:18px"' if side is not None else '') +
                 '>The call mix</div><div class="pc-section-sub">Bars: how often the model would call each play '
                 'here. Dark ticks: how often this offense calls it (its own habits this season). The call is the play this mix rates highest.</div>')
         st.altair_chart(ranked_chart(sh), width="stretch", theme=None)
         st.html(scout_html(scout_for(**lk)))
-        _pass = sh[sh.realistic & sh.play.isin(["Dropback pass", "Play-action pass"])]
-        _plan = sh.attrs.get("clock")
-        if len(_pass) and not (_plan and _plan["mode"] in ("hail", "kneel", "kick_now")):
-            _rk = {k: v for k, v in lk.items() if k != "rank_by"}
-            st.html(routes_html(routes_for(_pass.iloc[0].play, rank_by="auto", **_rk), _pass.iloc[0].play,
-                                by_win=sh.attrs.get("rank_by") == "win"))
     kk = kills_for(rank_by="auto", **lk)
     st.html('<div class="pc-section">Call + kill</div>')
     st.html(kills_html(kk))
